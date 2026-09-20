@@ -1,0 +1,14 @@
+{
+  "name": "around_circle_server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "around-circle-shared": "file:../shared",
+    "express": "^4.18.2",
+    "socket.io": "^4.7.4"
+  }
+}

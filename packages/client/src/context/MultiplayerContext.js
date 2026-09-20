@@ -1,0 +1,189 @@
+import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
+import socketManager from '../network/SocketManager';
+import { C2S, S2C } from '../network/protocol';
+
+const MultiplayerContext = createContext(null);
+
+export const MultiplayerProvider = ({ children }) => {
+  const [isConnected, setIsConnected] = useState(false);
+  const [roomCode, setRoomCode] = useState(null);
+  const [localPlayerId, setLocalPlayerId] = useState(null);
+  const [isHost, setIsHost] = useState(false);
+  const [players, setPlayers] = useState([]);
+  const [roomState, setRoomState] = useState(null); // LOBBY | PLAYING | FINISHED
+  const [error, setError] = useState(null);
+
+  // Game state from server
+  const [serverGameState, setServerGameState] = useState(null);
+  const [validMoves, setValidMoves] = useState([]);
+  const [lastMoveExecuted, setLastMoveExecuted] = useState(null);
+  const [diceRolled, setDiceRolled] = useState(null);
+  const [gameOverData, setGameOverData] = useState(null);
+  const [noMovesData, setNoMovesData] = useState(null);
+  const [disconnectedPlayer, setDisconnectedPlayer] = useState(null);
+
+  const listenersAttached = useRef(false);
+
+  // Connect and set up listeners
+  const connectToServer = useCallback(() => {
+    const socket = socketManager.connect();
+
+    if (listenersAttached.current) return;
+    listenersAttached.current = true;
+
+    socket.on('connect', () => setIsConnected(true));
+    socket.on('disconnect', () => setIsConnected(false));
+
+    // Room events
+    socket.on(S2C.ROOM_JOINED, ({ roomCode: code, playerId, isHost: host }) => {
+      setRoomCode(code);
+      setLocalPlayerId(playerId);
+      setIsHost(host);
+      setError(null);
+    });
+
+    socket.on(S2C.ROOM_UPDATED, ({ roomCode: code, roomState: rs, players: pl }) => {
+      setRoomCode(code);
+      setRoomState(rs);
+      setPlayers(pl);
+    });
+
+    socket.on(S2C.ROOM_ERROR, ({ message }) => {
+      setError(message);
+      setTimeout(() => setError(null), 3000);
+    });
+
+    // Game events
+    socket.on(S2C.GAME_STARTED, ({ state }) => {
+      setRoomState('PLAYING');
+      setServerGameState(state);
+    });
+
+    socket.on(S2C.GAME_STATE, ({ state }) => {
+      setServerGameState(state);
+    });
+
+    socket.on(S2C.GAME_DICE_ROLLED, ({ values }) => {
+      setDiceRolled(values);
+    });
+
+    socket.on(S2C.GAME_VALID_MOVES, ({ moves, pinMoves, selectedPin }) => {
+      setValidMoves(moves);
+    });
+
+    socket.on(S2C.GAME_MOVE_EXECUTED, ({ move, moveIndex }) => {
+      setLastMoveExecuted({ move, moveIndex, timestamp: Date.now() });
+    });
+
+    socket.on(S2C.GAME_TURN_CHANGED, ({ state }) => {
+      setServerGameState(state);
+      setValidMoves([]);
+      setDiceRolled(null);
+    });
+
+    socket.on(S2C.GAME_NO_MOVES, ({ playerId }) => {
+      setNoMovesData({ playerId, timestamp: Date.now() });
+    });
+
+    socket.on(S2C.GAME_OVER, ({ winner, rankings }) => {
+      setGameOverData({ winner, rankings });
+    });
+
+    socket.on(S2C.GAME_PLAYER_DISCONNECTED, ({ playerId, name }) => {
+      setDisconnectedPlayer({ playerId, name, timestamp: Date.now() });
+    });
+  }, []);
+
+  // Room actions
+  const createRoom = useCallback((playerName) => {
+    connectToServer();
+    socketManager.emit(C2S.ROOM_CREATE, { playerName });
+  }, [connectToServer]);
+
+  const joinRoom = useCallback((code, playerName) => {
+    connectToServer();
+    socketManager.emit(C2S.ROOM_JOIN, { roomCode: code, playerName });
+  }, [connectToServer]);
+
+  const leaveRoom = useCallback(() => {
+    socketManager.emit(C2S.ROOM_LEAVE);
+    setRoomCode(null);
+    setLocalPlayerId(null);
+    setIsHost(false);
+    setPlayers([]);
+    setRoomState(null);
+    setServerGameState(null);
+    setValidMoves([]);
+    setGameOverData(null);
+  }, []);
+
+  const startGame = useCallback(() => {
+    socketManager.emit(C2S.GAME_START);
+  }, []);
+
+  // Game actions
+  const rollDice = useCallback(() => {
+    socketManager.emit(C2S.GAME_ROLL_DICE);
+  }, []);
+
+  const selectPin = useCallback((pinId) => {
+    socketManager.emit(C2S.GAME_SELECT_PIN, { pinId });
+  }, []);
+
+  const executeMove = useCallback((moveIndex) => {
+    socketManager.emit(C2S.GAME_EXECUTE_MOVE, { moveIndex });
+  }, []);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      socketManager.disconnect();
+      listenersAttached.current = false;
+    };
+  }, []);
+
+  const value = {
+    // Connection state
+    isConnected,
+    roomCode,
+    localPlayerId,
+    isHost,
+    players,
+    roomState,
+    error,
+
+    // Game state from server
+    serverGameState,
+    validMoves,
+    lastMoveExecuted,
+    diceRolled,
+    gameOverData,
+    noMovesData,
+    disconnectedPlayer,
+
+    // Room actions
+    createRoom,
+    joinRoom,
+    leaveRoom,
+    startGame,
+
+    // Game actions
+    rollDice,
+    selectPin,
+    executeMove,
+  };
+
+  return (
+    <MultiplayerContext.Provider value={value}>
+      {children}
+    </MultiplayerContext.Provider>
+  );
+};
+
+export const useMultiplayer = () => {
+  const context = useContext(MultiplayerContext);
+  if (!context) {
+    throw new Error('useMultiplayer must be used within a MultiplayerProvider');
+  }
+  return context;
+};
