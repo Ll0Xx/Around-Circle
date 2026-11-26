@@ -4,5 +4,8 @@
   "private": true,
   "type": "module",
   "main": "src/index.js",
-  "description": "Shared game rules engine (board layout, move validation, state reducer) used by both around_circle_server and around_circle_web_client."
+  "description": "Shared game rules engine (board layout, move validation, state reducer) used by both around_circle_server and around_circle_web_client.",
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\""
+  }
 }
