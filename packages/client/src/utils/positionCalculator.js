@@ -3,7 +3,7 @@ import { BOARD_CONFIG, PIN_LOCATIONS } from 'around-circle-shared';
 // Position calculator calibrated to the game_field_scheme.png
 // Board: 72 track positions forming a cross shape
 // Grid: 19x19 (columns 1-19, rows 1-19), center at (10, 10)
-// Movement: Counter-clockwise
+// Movement: Clockwise
 // Each arm segment has 7 positions (2 corners + 5 regular)
 // Each arm tip has 7 positions width (2 corners + 5 regular)
 
@@ -31,7 +31,7 @@ function gridTo3D(col, row) {
 }
 
 // ============================================
-// TRACK POSITIONS - 72 total (counter-clockwise)
+// TRACK POSITIONS - 72 total (clockwise)
 // ============================================
 //
 // Board layout (grid coordinates col, row):

@@ -203,14 +203,15 @@ describe('disconnects', () => {
   });
 
   test('the timeout moves on to the next disconnected player and is not reset by others', () => {
+    // Seats 1, 2, 3 take turns 1 -> 3 -> 2
     const { room, bySeat } = startedGame(3);
     room.removePlayer(bySeat(1));
     mock.timers.tick(25_000);
-    room.removePlayer(bySeat(2));      // must not restart player 1's countdown
+    room.removePlayer(bySeat(3));      // must not restart player 1's countdown
     mock.timers.tick(5_000);
-    assert.equal(room.gameState.turn.currentPlayer, 2);
-    mock.timers.tick(TURN_TIMEOUT);
     assert.equal(room.gameState.turn.currentPlayer, 3);
+    mock.timers.tick(TURN_TIMEOUT);
+    assert.equal(room.gameState.turn.currentPlayer, 2);
   });
 
   test('a player who does not come back forfeits and the last one standing wins', () => {

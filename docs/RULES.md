@@ -15,7 +15,7 @@
 
 ![Board scheme](../packages/client/src/game_field_scheme.png)
 
-- **Main track** — 72 spaces around the cross. All movement on it is **counter-clockwise**.
+- **Main track** — 72 spaces around the cross. All movement on it is **clockwise**.
 - **Start area** — each player has a vertical line of 6 slots (1 – 6) next to the track.
 - **Home** — each player has a row of 6 slots leading from the track toward the center.
 - **Inner corners** — the 4 corners where the arms of the cross meet. They allow shortcuts
@@ -33,8 +33,9 @@ diagonally (Blue and Red).
 
 ## 2. Turn order
 
-Turns pass **counterclockwise** around the board: **Blue → Yellow → Red → Green**
-(east → north → west → south). Empty seats are skipped. Blue starts if present.
+Turns pass **clockwise** around the board, the same direction the pins travel:
+**Blue → Green → Red → Yellow** (east → south → west → north). Empty seats are skipped.
+Blue starts if present.
 
 On your turn:
 
@@ -67,7 +68,7 @@ On your turn:
 The inner corners allow rapid travel across the center of the board.
 
 - **The jump** — if your pin stands on an inner corner and you roll a **1, 2 or 3**, you may
-  use that die to jump to another inner corner, moving counter-clockwise. The die value is the
+  use that die to jump to another inner corner, moving clockwise. The die value is the
   number of corners you jump:
   - **1** — the next corner
   - **2** — the opposite corner
@@ -119,7 +120,7 @@ rules above. Each implemented rule is covered by a test in `packages/shared/test
 
 | Rule | Status |
 |---|---|
-| Counter-clockwise movement, 72-space track | ✅ Implemented |
+| Clockwise movement, 72-space track; turns in the same direction | ✅ Implemented |
 | Dice as separate moves, doubles = 4 moves | ✅ Implemented |
 | Double sixes give another roll | ✅ Implemented — also when no move is possible |
 | **Mandatory maximum move** | ⏳ Planned — not enforced yet, any valid move may be played (`MoveValidator.filterMaximumMoves` only removes duplicates) |

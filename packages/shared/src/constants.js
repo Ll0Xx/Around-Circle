@@ -37,12 +37,8 @@ export const PIN_LOCATIONS = {
   HOME: 'home'
 };
 
-// Turn order follows the seats counterclockwise around the board:
-// Blue (east) -> Yellow (north) -> Red (west) -> Green (south)
-export const TURN_ORDER = [1, 2, 4, 3];
-
 // Player entry points on main track (where they enter after exiting start area)
-// Board: cross-shaped, counter-clockwise movement, 72 track positions
+// Board: cross-shaped, clockwise movement (seen from above, as on the board scheme), 72 track positions
 // Players enter the track at the outer corner of their arm
 export const PLAYER_ENTRY_POINTS = {
   1: 36,  // Blue (visual upper-left) enters at position 36 (right tip bottom outer corner)
@@ -63,3 +59,14 @@ export const PLAYER_HOME_ENTRIES = {
 // Inner corners for shortcuts (at the junctions of the cross arms)
 // Positions: 6 (top-left), 24 (top-right), 42 (bottom-right), 60 (bottom-left)
 export const INNER_CORNERS = [6, 24, 42, 60];
+
+// Turns go around the table in the same direction the pins travel (clockwise):
+// players take turns in the order their entry points come along the track, starting with Blue.
+// Blue (east) -> Green (south) -> Red (west) -> Yellow (north)
+const stepsAlongTrack = (from, to) =>
+  (to - from + BOARD_CONFIG.MAIN_TRACK_LENGTH) % BOARD_CONFIG.MAIN_TRACK_LENGTH;
+export const TURN_ORDER = Object.keys(PLAYER_ENTRY_POINTS)
+  .map(Number)
+  .sort((a, b) =>
+    stepsAlongTrack(PLAYER_ENTRY_POINTS[1], PLAYER_ENTRY_POINTS[a]) -
+    stepsAlongTrack(PLAYER_ENTRY_POINTS[1], PLAYER_ENTRY_POINTS[b]));
