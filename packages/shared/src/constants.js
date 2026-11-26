@@ -37,6 +37,10 @@ export const PIN_LOCATIONS = {
   HOME: 'home'
 };
 
+// Turn order follows the seats counterclockwise around the board:
+// Blue (east) -> Yellow (north) -> Red (west) -> Green (south)
+export const TURN_ORDER = [1, 2, 4, 3];
+
 // Player entry points on main track (where they enter after exiting start area)
 // Board: cross-shaped, counter-clockwise movement, 72 track positions
 // Players enter the track at the outer corner of their arm

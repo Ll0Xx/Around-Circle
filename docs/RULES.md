@@ -33,6 +33,11 @@ diagonally (Blue and Red).
 
 ## 2. Turn order
 
+Turns pass **counterclockwise** around the board: **Blue → Yellow → Red → Green**
+(east → north → west → south). Empty seats are skipped. Blue starts if present.
+
+On your turn:
+
 1. Roll both dice.
 2. Use the dice to move pins (see [Dice](#3-dice)). Each die is a separate move.
 3. When all moves are used — or none of the remaining dice can be used — the turn passes

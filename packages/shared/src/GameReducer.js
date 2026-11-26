@@ -1,4 +1,4 @@
-import { TURN_PHASES, PIN_LOCATIONS, BOARD_CONFIG, PLAYER_COLORS } from './constants.js';
+import { TURN_PHASES, PIN_LOCATIONS, BOARD_CONFIG, PLAYER_COLORS, TURN_ORDER } from './constants.js';
 import { MoveValidator } from './MoveValidator.js';
 
 // Create initial pin state for a player
@@ -42,6 +42,7 @@ export const createInitialState = (playerIdsOrCount = 4) => {
     players[id] = createPlayer(id);
   }
   const playerCount = playerIds.length;
+  const seatedInTurnOrder = TURN_ORDER.filter(id => players[id]);
 
   return {
     config: {
@@ -49,7 +50,7 @@ export const createInitialState = (playerIdsOrCount = 4) => {
       isDemo: false
     },
     turn: {
-      currentPlayer: playerIds[0],
+      currentPlayer: seatedInTurnOrder[0],
       phase: TURN_PHASES.ROLL_DICE,
       rollsRemaining: 1,
       movesRemaining: 0,
@@ -113,9 +114,9 @@ const checkWinner = (player) => {
   return player.pins.every(pin => pin.location === PIN_LOCATIONS.HOME);
 };
 
-// Find next active player (works with non-consecutive ids, e.g. [1, 4] in 2-player games)
+// Find the next active player in seat order (skips empty seats, e.g. [1, 4] in 2-player games)
 const getNextPlayer = (currentPlayer, players) => {
-  const playerIds = Object.keys(players).map(Number).sort((a, b) => a - b);
+  const playerIds = TURN_ORDER.filter(id => players[id]);
   const currentIndex = playerIds.indexOf(currentPlayer);
   for (let i = 1; i <= playerIds.length; i++) {
     const nextId = playerIds[(currentIndex + i) % playerIds.length];

@@ -196,10 +196,18 @@ describe('NEXT_TURN', () => {
   const nextFrom = (state, currentPlayer) =>
     gameReducer({ ...state, turn: { ...state.turn, currentPlayer } }, { type: ACTIONS.NEXT_TURN });
 
-  test('cycles through consecutive players', () => {
+  test('goes counterclockwise around the seats: Blue, Yellow, Red, Green', () => {
     const state = createInitialState(4);
     assert.equal(nextFrom(state, 1).turn.currentPlayer, 2);
-    assert.equal(nextFrom(state, 4).turn.currentPlayer, 1);
+    assert.equal(nextFrom(state, 2).turn.currentPlayer, 4);
+    assert.equal(nextFrom(state, 4).turn.currentPlayer, 3);
+    assert.equal(nextFrom(state, 3).turn.currentPlayer, 1);
+  });
+
+  test('skips empty seats in 3-player games', () => {
+    const state = createInitialState([1, 2, 3]);
+    assert.equal(nextFrom(state, 2).turn.currentPlayer, 3);
+    assert.equal(nextFrom(state, 3).turn.currentPlayer, 1);
   });
 
   test('cycles through non-consecutive player ids', () => {
@@ -211,7 +219,7 @@ describe('NEXT_TURN', () => {
   test('skips inactive players', () => {
     const base = createInitialState(4);
     const state = { ...base, players: { ...base.players, 2: { ...base.players[2], isActive: false } } };
-    assert.equal(nextFrom(state, 1).turn.currentPlayer, 3);
+    assert.equal(nextFrom(state, 1).turn.currentPlayer, 4);
   });
 
   test('resets turn and dice state', () => {
@@ -305,7 +313,7 @@ describe('FORFEIT_PLAYER', () => {
     assert.equal(state.players[2].isActive, false);
     assert.equal(state.turn.currentPlayer, 1);
     assert.equal(state.result.isGameOver, false);
-    assert.equal(gameReducer(state, { type: ACTIONS.NEXT_TURN }).turn.currentPlayer, 3);
+    assert.equal(gameReducer(state, { type: ACTIONS.NEXT_TURN }).turn.currentPlayer, 4);
   });
 
   test("hands over the turn when it was the forfeiting player's turn", () => {
