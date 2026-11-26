@@ -1,6 +1,9 @@
 import React, { useState, useCallback } from 'react';
 import { useGameState } from '../../context/GameContext';
-import { TURN_PHASES, MoveValidator } from 'around-circle-shared';
+import { TURN_PHASES } from 'around-circle-shared';
+
+// How long an unusable roll stays on screen before the turn passes
+const NO_MOVES_DELAY = 2000;
 
 const styles = {
   panel: {
@@ -82,7 +85,7 @@ const DiceFace = ({ value, used }) => {
 
 function DicePanel({ multiplayer }) {
   const { state, actions } = useGameState();
-  const { dice, turn } = state;
+  const { dice, turn, ui } = state;
   const [isHovered, setIsHovered] = useState(false);
 
   const isMyTurn = !multiplayer || (multiplayer.localPlayerId === turn.currentPlayer);
@@ -119,48 +122,20 @@ function DicePanel({ multiplayer }) {
     }
   }, [canRoll, actions, multiplayer]);
 
-  // After dice are rolled in single-player mode, calculate valid moves locally
-  React.useEffect(() => {
-    // Skip move calculation in multiplayer - server handles it
-    if (multiplayer) return;
-
-    if (turn.phase === TURN_PHASES.SELECT_PIN && dice.values[0] !== null) {
-      const validator = new MoveValidator(state);
-      const moves = validator.getValidMoves();
-
-      console.log('Dice rolled:', dice.values);
-      console.log('Valid moves calculated:', moves.length, moves);
-
-      actions.setValidMoves(moves);
-
-      if (moves.length === 0) {
-        if (turn.grantExtraRoll) {
-          actions.setMessage('No valid moves! But double 6s - roll again!');
-          setTimeout(() => {
-            actions.setPhase(TURN_PHASES.ROLL_DICE);
-          }, 2000);
-        } else {
-          actions.setMessage('No valid moves! Turn passes to next player.');
-          setTimeout(() => {
-            actions.nextTurn();
-          }, 2000);
-        }
-      } else {
-        const movablePinIds = [...new Set(moves.map(m => m.pinId))];
-        actions.setMessage(`Select a pin to move (${movablePinIds.length} available)`);
-      }
-    }
-  }, [turn.phase, dice.values[0], dice.values[1], multiplayer]);
-
-  // Handle NEXT_TURN phase - automatically transition to next player (single-player only)
+  // Single-player turn flow (in multiplayer the server drives this):
+  // offer moves after a roll or move, hand over finished turns, pass unusable rolls
+  const { resolveTurn, passTurn } = actions;
   React.useEffect(() => {
     if (multiplayer) return;
 
-    if (turn.phase === TURN_PHASES.NEXT_TURN) {
-      console.log('Transitioning to next player...');
-      actions.nextTurn();
+    const needsMoves = turn.phase === TURN_PHASES.SELECT_PIN && ui.validMoves.length === 0;
+    if (needsMoves || turn.phase === TURN_PHASES.NEXT_TURN) {
+      resolveTurn();
+    } else if (turn.phase === TURN_PHASES.NO_MOVES) {
+      const timer = setTimeout(passTurn, NO_MOVES_DELAY);
+      return () => clearTimeout(timer);
     }
-  }, [turn.phase, actions, multiplayer]);
+  }, [turn.phase, ui.validMoves, resolveTurn, passTurn, multiplayer]);
 
   const buttonStyle = {
     ...styles.rollButton,

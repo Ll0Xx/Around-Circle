@@ -38,12 +38,12 @@ export const GameProvider = ({ children, initialPlayerCount = 4 }) => {
       dispatch({ type: ACTIONS.END_ANIMATION });
     }, []),
 
-    nextTurn: useCallback(() => {
-      dispatch({ type: ACTIONS.NEXT_TURN });
+    resolveTurn: useCallback(() => {
+      dispatch({ type: ACTIONS.RESOLVE_TURN });
     }, []),
 
-    setPhase: useCallback((phase) => {
-      dispatch({ type: ACTIONS.SET_PHASE, payload: { phase } });
+    passTurn: useCallback(() => {
+      dispatch({ type: ACTIONS.PASS_TURN });
     }, []),
 
     setMessage: useCallback((message) => {

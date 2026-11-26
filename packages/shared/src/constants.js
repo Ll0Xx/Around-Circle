@@ -25,6 +25,7 @@ export const BOARD_CONFIG = {
 export const TURN_PHASES = {
   ROLL_DICE: 'ROLL_DICE',
   SELECT_PIN: 'SELECT_PIN',
+  NO_MOVES: 'NO_MOVES',         // Rolled, but none of the remaining dice can be used
   ANIMATING: 'ANIMATING',
   NEXT_TURN: 'NEXT_TURN',
   GAME_OVER: 'GAME_OVER'

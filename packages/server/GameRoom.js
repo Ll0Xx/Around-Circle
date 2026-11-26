@@ -3,6 +3,7 @@ import { S2C, ROOM_STATES, TURN_PHASES } from 'around-circle-shared';
 
 const RECONNECT_TIMEOUT = 60_000;  // 60 seconds
 const TURN_TIMEOUT = 30_000;       // 30 seconds for disconnected players
+const NO_MOVES_DELAY = 1_500;      // pause before passing an unusable roll
 
 export class GameRoom {
   constructor(code) {
@@ -13,7 +14,6 @@ export class GameRoom {
     this.nextPlayerId = 1;
     this.hostSocketId = null;
     this.gameState = null;
-    this.validMoves = []; // server-side valid moves for current turn
     this.reconnectTimers = new Map();
     this.turnTimer = null;
     this.createdAt = Date.now();
@@ -208,14 +208,8 @@ export class GameRoom {
 
   // Handle dice roll request
   handleRollDice(socket) {
-    const player = this.players.get(socket.id);
-    if (!player || !this.gameState) return;
-
-    // Validate it's this player's turn and correct phase
-    if (this.gameState.turn.currentPlayer !== player.playerId) {
-      socket.emit(S2C.ROOM_ERROR, { message: 'Not your turn' });
-      return;
-    }
+    const player = this._getActivePlayer(socket);
+    if (!player) return;
 
     if (this.gameState.turn.phase !== TURN_PHASES.ROLL_DICE) {
       socket.emit(S2C.ROOM_ERROR, { message: 'Cannot roll dice now' });
@@ -225,85 +219,39 @@ export class GameRoom {
     // Roll dice server-side
     const { state: newState, values } = ServerGameEngine.rollDice(this.gameState);
     this.gameState = newState;
-
-    // Compute valid moves
-    this.validMoves = ServerGameEngine.getValidMoves(this.gameState);
-
-    // Broadcast dice roll to all
     this._broadcastToAll(S2C.GAME_DICE_ROLLED, { values });
 
-    if (this.validMoves.length === 0) {
-      // No valid moves - handle auto-skip
-      this._broadcastToAll(S2C.GAME_NO_MOVES, {
-        playerId: player.playerId
-      });
-
-      setTimeout(() => {
-        if (this.gameState.turn.grantExtraRoll) {
-          // Double 6s grant extra roll even with no moves
-          this.gameState = ServerGameEngine.setPhase(this.gameState, TURN_PHASES.ROLL_DICE);
-          this.gameState = {
-            ...this.gameState,
-            turn: { ...this.gameState.turn, grantExtraRoll: false }
-          };
-        } else {
-          this.gameState = ServerGameEngine.advanceTurn(this.gameState);
-        }
-        this._broadcastGameState(S2C.GAME_TURN_CHANGED);
-      }, 1500);
-    } else {
-      // Send valid moves ONLY to the active player
-      const activeSocketId = this.playerIdToSocket.get(player.playerId);
-      const activePlayer = this.players.get(activeSocketId);
-      if (activePlayer && activePlayer.socket) {
-        activePlayer.socket.emit(S2C.GAME_VALID_MOVES, {
-          moves: this.validMoves
-        });
-      }
-
-      // Send state to all
-      this._broadcastGameState(S2C.GAME_STATE);
-    }
-
+    // Give players a moment to see an unusable roll before the turn passes
+    this._resolveTurn({ passDelay: NO_MOVES_DELAY });
     this.lastActivity = Date.now();
   }
 
   // Handle pin selection - filter moves for that pin
   handleSelectPin(socket, pinId) {
-    const player = this.players.get(socket.id);
-    if (!player || !this.gameState) return;
+    const player = this._getActivePlayer(socket);
+    if (!player) return;
 
-    if (this.gameState.turn.currentPlayer !== player.playerId) {
-      socket.emit(S2C.ROOM_ERROR, { message: 'Not your turn' });
-      return;
-    }
-
-    // Filter moves for the selected pin
-    const pinMoves = this.validMoves.filter(m => m.pinId === pinId);
+    const { validMoves } = this.gameState.ui;
     socket.emit(S2C.GAME_VALID_MOVES, {
-      moves: this.validMoves,
-      pinMoves,
+      moves: validMoves,
+      pinMoves: validMoves.filter(m => m.pinId === pinId),
       selectedPin: pinId
     });
   }
 
   // Handle move execution - client sends moveIndex
   handleExecuteMove(socket, moveIndex) {
-    const player = this.players.get(socket.id);
-    if (!player || !this.gameState) return;
+    const player = this._getActivePlayer(socket);
+    if (!player) return;
 
-    if (this.gameState.turn.currentPlayer !== player.playerId) {
-      socket.emit(S2C.ROOM_ERROR, { message: 'Not your turn' });
-      return;
-    }
-
-    // Validate moveIndex
-    if (typeof moveIndex !== 'number' || moveIndex < 0 || moveIndex >= this.validMoves.length) {
+    // Moves only exist while the player is choosing one, so stale indices are rejected
+    const { validMoves } = this.gameState.ui;
+    if (typeof moveIndex !== 'number' || moveIndex < 0 || moveIndex >= validMoves.length) {
       socket.emit(S2C.ROOM_ERROR, { message: 'Invalid move' });
       return;
     }
 
-    const move = this.validMoves[moveIndex];
+    const move = validMoves[moveIndex];
 
     // Broadcast the move being executed (so clients can animate)
     this._broadcastToAll(S2C.GAME_MOVE_EXECUTED, {
@@ -326,45 +274,66 @@ export class GameRoom {
       return;
     }
 
-    // Check if more moves remain or turn should advance
-    if (this.gameState.turn.phase === TURN_PHASES.SELECT_PIN) {
-      // More moves remain - recalculate valid moves
-      this.validMoves = ServerGameEngine.getValidMoves(this.gameState);
+    this._resolveTurn();
+    this.lastActivity = Date.now();
+  }
 
-      if (this.validMoves.length === 0) {
-        // No more valid moves with remaining dice
-        if (this.gameState.turn.grantExtraRoll) {
-          this.gameState = ServerGameEngine.setPhase(this.gameState, TURN_PHASES.ROLL_DICE);
-          this.gameState = {
-            ...this.gameState,
-            turn: { ...this.gameState.turn, grantExtraRoll: false }
-          };
-          this._broadcastGameState(S2C.GAME_TURN_CHANGED);
-        } else {
-          this.gameState = ServerGameEngine.advanceTurn(this.gameState);
-          this._broadcastGameState(S2C.GAME_TURN_CHANGED);
-        }
-      } else {
-        // Send valid moves to active player
-        const activeSocketId = this.playerIdToSocket.get(player.playerId);
-        const activePlayerInfo = this.players.get(activeSocketId);
-        if (activePlayerInfo && activePlayerInfo.socket) {
-          activePlayerInfo.socket.emit(S2C.GAME_VALID_MOVES, {
-            moves: this.validMoves
-          });
-        }
-        this._broadcastGameState(S2C.GAME_STATE);
+  // Returns the sender's player info if it is their turn in a running game
+  _getActivePlayer(socket) {
+    const player = this.players.get(socket.id);
+    if (!player || !this.gameState) return null;
+
+    if (this.gameState.turn.currentPlayer !== player.playerId) {
+      socket.emit(S2C.ROOM_ERROR, { message: 'Not your turn' });
+      return null;
+    }
+    return player;
+  }
+
+  // After a roll or a move: offer the next moves, or move the game on.
+  // An unusable roll is passed after `passDelay` ms (immediately if 0).
+  _resolveTurn({ passDelay = 0 } = {}) {
+    this.gameState = ServerGameEngine.resolveTurn(this.gameState);
+    const { phase, currentPlayer } = this.gameState.turn;
+
+    if (phase === TURN_PHASES.NO_MOVES) {
+      if (!passDelay) {
+        this._passTurn();
+        return;
       }
-    } else if (this.gameState.turn.phase === TURN_PHASES.ROLL_DICE) {
-      // Extra roll granted (double 6s)
-      this._broadcastGameState(S2C.GAME_TURN_CHANGED);
-    } else if (this.gameState.turn.phase === TURN_PHASES.NEXT_TURN) {
-      // Turn ended, advance
-      this.gameState = ServerGameEngine.advanceTurn(this.gameState);
-      this._broadcastGameState(S2C.GAME_TURN_CHANGED);
+      this._broadcastToAll(S2C.GAME_NO_MOVES, { playerId: currentPlayer });
+      this._broadcastGameState(S2C.GAME_STATE);
+      setTimeout(() => {
+        // The turn may have moved on meanwhile (forfeit / turn timeout)
+        if (this.gameState?.turn.phase === TURN_PHASES.NO_MOVES) {
+          this._passTurn();
+        }
+      }, passDelay);
+      return;
     }
 
-    this.lastActivity = Date.now();
+    if (phase === TURN_PHASES.SELECT_PIN) {
+      this._emitToPlayer(currentPlayer, S2C.GAME_VALID_MOVES, {
+        moves: this.gameState.ui.validMoves
+      });
+      this._broadcastGameState(S2C.GAME_STATE);
+      return;
+    }
+
+    // Turn handed to the next player, or double 6s earned another roll
+    this._broadcastGameState(S2C.GAME_TURN_CHANGED);
+  }
+
+  _passTurn() {
+    this.gameState = ServerGameEngine.passTurn(this.gameState);
+    this._broadcastGameState(S2C.GAME_TURN_CHANGED);
+  }
+
+  _emitToPlayer(playerId, event, data) {
+    const playerInfo = this.players.get(this.playerIdToSocket.get(playerId));
+    if (playerInfo && playerInfo.socket) {
+      playerInfo.socket.emit(event, data);
+    }
   }
 
   // Broadcast game state to all players (each gets their own filtered view)

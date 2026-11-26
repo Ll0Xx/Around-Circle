@@ -237,3 +237,62 @@ describe('SYNC_STATE', () => {
     assert.equal(state.ui.animatingPin, 'p1-1');
   });
 });
+
+describe('RESOLVE_TURN', () => {
+  const resolve = (state) => gameReducer(state, { type: ACTIONS.RESOLVE_TURN });
+
+  test('offers the valid moves after a roll', () => {
+    const state = resolve(roll(createInitialState(4), [1, 4]));
+    assert.equal(state.turn.phase, TURN_PHASES.SELECT_PIN);
+    assert.deepEqual(state.ui.validMoves.map(m => m.pinId), ['p1-1']);
+    assert.deepEqual(state.ui.highlightedSpaces, [{ location: PIN_LOCATIONS.TRACK, position: 36 }]);
+    assert.equal(state.ui.message, 'Select a pin to move (1 available)');
+  });
+
+  test('flags NO_MOVES when none of the dice can be used', () => {
+    const state = resolve(roll(createInitialState(4), [2, 3]));
+    assert.equal(state.turn.phase, TURN_PHASES.NO_MOVES);
+    assert.deepEqual(state.ui.validMoves, []);
+    assert.equal(state.turn.currentPlayer, 1);
+  });
+
+  test('recomputes moves for the remaining dice after a move', () => {
+    let state = resolve(roll(createInitialState(4), [1, 4]));
+    state = execute(state, state.ui.validMoves[0]);
+    state = gameReducer(state, { type: ACTIONS.END_ANIMATION });
+    state = resolve(state);
+    assert.equal(state.turn.phase, TURN_PHASES.SELECT_PIN);
+    assert.deepEqual(state.ui.validMoves.map(m => `${m.pinId}:${m.toPosition}`), ['p1-1:40']);
+  });
+
+  test('hands the turn to the next player when the turn is over', () => {
+    const base = createInitialState(4);
+    const state = resolve({ ...base, turn: { ...base.turn, phase: TURN_PHASES.NEXT_TURN } });
+    assert.equal(state.turn.currentPlayer, 2);
+    assert.equal(state.turn.phase, TURN_PHASES.ROLL_DICE);
+  });
+
+  test('leaves other phases untouched', () => {
+    const state = createInitialState(4);
+    assert.equal(resolve(state), state);
+  });
+});
+
+describe('PASS_TURN', () => {
+  const pass = (state) => gameReducer(state, { type: ACTIONS.PASS_TURN });
+  const noMoves = (dice) => gameReducer(roll(createInitialState(4), dice), { type: ACTIONS.RESOLVE_TURN });
+
+  test('passes to the next player and clears the dice', () => {
+    const state = pass(noMoves([2, 3]));
+    assert.equal(state.turn.currentPlayer, 2);
+    assert.equal(state.turn.phase, TURN_PHASES.ROLL_DICE);
+    assert.deepEqual(state.dice.values, [null, null]);
+  });
+
+  test('double sixes keep the turn for another roll', () => {
+    const state = pass(noMoves([6, 6]));
+    assert.equal(state.turn.currentPlayer, 1);
+    assert.equal(state.turn.phase, TURN_PHASES.ROLL_DICE);
+    assert.equal(state.turn.grantExtraRoll, false);
+  });
+});

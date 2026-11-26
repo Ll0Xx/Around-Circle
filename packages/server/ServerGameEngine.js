@@ -1,4 +1,4 @@
-import { createInitialState, gameReducer, ACTIONS, MoveValidator, TURN_PHASES } from 'around-circle-shared';
+import { createInitialState, gameReducer, ACTIONS, TURN_PHASES } from 'around-circle-shared';
 
 export class ServerGameEngine {
   // Create fresh game state
@@ -19,12 +19,6 @@ export class ServerGameEngine {
       payload: { values }
     });
     return { state: newState, values };
-  }
-
-  // Compute valid moves for current player
-  static getValidMoves(state) {
-    const validator = new MoveValidator(state);
-    return validator.getValidMoves();
   }
 
   // Execute a move and immediately resolve ANIMATING phase (server skips animation)
@@ -48,12 +42,14 @@ export class ServerGameEngine {
     return gameReducer(state, { type: ACTIONS.NEXT_TURN });
   }
 
-  // Set phase
-  static setPhase(state, phase) {
-    return gameReducer(state, {
-      type: ACTIONS.SET_PHASE,
-      payload: { phase }
-    });
+  // Offer the next moves after a roll or move, or hand over the turn
+  static resolveTurn(state) {
+    return gameReducer(state, { type: ACTIONS.RESOLVE_TURN });
+  }
+
+  // Current player cannot use the remaining dice
+  static passTurn(state) {
+    return gameReducer(state, { type: ACTIONS.PASS_TURN });
   }
 
   // Get state suitable for sending to a specific client

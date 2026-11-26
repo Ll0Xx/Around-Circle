@@ -1,4 +1,5 @@
 import { TURN_PHASES, PIN_LOCATIONS, BOARD_CONFIG, PLAYER_COLORS } from './constants.js';
+import { MoveValidator } from './MoveValidator.js';
 
 // Create initial pin state for a player
 const createPlayerPins = (playerId) => {
@@ -88,7 +89,8 @@ export const ACTIONS = {
   EXECUTE_MOVE: 'EXECUTE_MOVE',
   END_ANIMATION: 'END_ANIMATION',
   NEXT_TURN: 'NEXT_TURN',
-  SET_PHASE: 'SET_PHASE',
+  RESOLVE_TURN: 'RESOLVE_TURN',
+  PASS_TURN: 'PASS_TURN',
   SET_MESSAGE: 'SET_MESSAGE',
   RESET_GAME: 'RESET_GAME',
   SYNC_STATE: 'SYNC_STATE'
@@ -134,6 +136,15 @@ const getAvailableDiceValues = (values) => {
   // Normal roll: each die is used separately
   return [values[0], values[1]];
 };
+
+const withValidMoves = (state, moves) => ({
+  ...state,
+  ui: {
+    ...state.ui,
+    validMoves: moves,
+    highlightedSpaces: moves.map(m => ({ location: m.toLocation, position: m.toPosition }))
+  }
+});
 
 export const gameReducer = (state, action) => {
   switch (action.type) {
@@ -207,20 +218,7 @@ export const gameReducer = (state, action) => {
     }
 
     case ACTIONS.SET_VALID_MOVES: {
-      const { moves } = action.payload;
-      const highlightedSpaces = moves.map(m => ({
-        location: m.toLocation,
-        position: m.toPosition
-      }));
-
-      return {
-        ...state,
-        ui: {
-          ...state.ui,
-          validMoves: moves,
-          highlightedSpaces
-        }
-      };
+      return withValidMoves(state, action.payload.moves);
     }
 
     case ACTIONS.EXECUTE_MOVE: {
@@ -438,14 +436,46 @@ export const gameReducer = (state, action) => {
       };
     }
 
-    case ACTIONS.SET_PHASE: {
-      const { phase } = action.payload;
+    case ACTIONS.RESOLVE_TURN: {
+      // Decide what the current player does next after a roll or a finished move:
+      // hand over the turn, offer the valid moves, or flag that nothing can be played
+      if (state.turn.phase === TURN_PHASES.NEXT_TURN) {
+        return gameReducer(state, { type: ACTIONS.NEXT_TURN });
+      }
+      if (state.turn.phase !== TURN_PHASES.SELECT_PIN) return state;
+
+      const moves = new MoveValidator(state).getValidMoves();
+      if (moves.length === 0) {
+        const resolved = withValidMoves(state, []);
+        return {
+          ...resolved,
+          turn: { ...state.turn, phase: TURN_PHASES.NO_MOVES },
+          ui: {
+            ...resolved.ui,
+            message: state.turn.grantExtraRoll
+              ? 'No valid moves! But double 6s - roll again!'
+              : 'No valid moves! Turn passes to next player.'
+          }
+        };
+      }
+
+      const resolved = withValidMoves(state, moves);
+      const movablePinCount = new Set(moves.map(m => m.pinId)).size;
+      return {
+        ...resolved,
+        ui: { ...resolved.ui, message: `Select a pin to move (${movablePinCount} available)` }
+      };
+    }
+
+    case ACTIONS.PASS_TURN: {
+      // The remaining dice cannot be used - double 6s still earn another roll
+      if (!state.turn.grantExtraRoll) {
+        return gameReducer(state, { type: ACTIONS.NEXT_TURN });
+      }
       return {
         ...state,
-        turn: {
-          ...state.turn,
-          phase
-        }
+        turn: { ...state.turn, phase: TURN_PHASES.ROLL_DICE, grantExtraRoll: false },
+        ui: { ...state.ui, message: 'Double 6s! Roll again!' }
       };
     }
 
