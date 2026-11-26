@@ -143,7 +143,6 @@ export function createTrackPositionMarkers(scene) {
   }
 
   scene.add(markersGroup);
-  console.log(`Created ${BOARD_CONFIG.MAIN_TRACK_LENGTH} track position markers`);
   return markersGroup;
 }
 
@@ -179,7 +178,6 @@ export function createStartPositionMarkers(scene) {
   }
 
   scene.add(markersGroup);
-  console.log('Created start position markers for all players');
   return markersGroup;
 }
 
@@ -211,7 +209,6 @@ export function createHomePositionMarkers(scene) {
   }
 
   scene.add(markersGroup);
-  console.log('Created home position markers for all players');
   return markersGroup;
 }
 
@@ -294,7 +291,6 @@ export function initDebugVisualization(scene) {
   }
 
   scene.add(debugGroup);
-  console.log('Debug visualization initialized');
   return debugGroup;
 }
 
@@ -312,7 +308,6 @@ export function removeDebugVisualization(scene) {
       }
     });
     scene.remove(debugGroup);
-    console.log('Debug visualization removed');
   }
 }
 

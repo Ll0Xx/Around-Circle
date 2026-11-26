@@ -1,31 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { GameProvider, useGameState } from './context/GameContext';
 import { MultiplayerProvider, useMultiplayer } from './context/MultiplayerContext';
+import { GameControllerProvider } from './context/GameControllerContext';
 import GameBoard from './components/GameBoard/GameBoard';
 import GameUI from './components/UI/GameUI';
 import LobbyScreen from './components/UI/LobbyScreen';
 import WaitingRoom from './components/UI/WaitingRoom';
 import { ROOM_STATES } from 'around-circle-shared';
 
-// Inner component that handles screen routing and multiplayer state syncing
+// Inner component that handles screen routing
 function AppInner() {
   const [screen, setScreen] = useState('lobby'); // lobby | waiting | game
   const [isDemo, setIsDemo] = useState(false);
   const multiplayer = useMultiplayer();
   const { actions } = useGameState();
-
-  // Sync multiplayer state into local game state
-  useEffect(() => {
-    if (!multiplayer.serverGameState) return;
-    actions.syncState(multiplayer.serverGameState);
-  }, [multiplayer.serverGameState]);
-
-  // When valid moves arrive from server, set them locally
-  useEffect(() => {
-    if (multiplayer.validMoves && multiplayer.validMoves.length > 0) {
-      actions.setValidMoves(multiplayer.validMoves);
-    }
-  }, [multiplayer.validMoves]);
 
   // Transition to waiting room when room is joined
   useEffect(() => {
@@ -62,14 +50,6 @@ function AppInner() {
     setScreen('lobby');
   };
 
-  // Multiplayer actions to pass down to game components
-  const mpActions = isDemo ? null : {
-    localPlayerId: multiplayer.localPlayerId,
-    rollDice: multiplayer.rollDice,
-    selectPin: multiplayer.selectPin,
-    executeMove: multiplayer.executeMove,
-  };
-
   if (screen === 'lobby') {
     return <LobbyScreen onStartDemo={handleStartDemo} />;
   }
@@ -80,10 +60,12 @@ function AppInner() {
 
   // Game screen
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100vh' }}>
-      <GameBoard multiplayer={mpActions} />
-      <GameUI multiplayer={mpActions} onLeaveGame={handleLeaveGame} />
-    </div>
+    <GameControllerProvider mode={isDemo ? 'local' : 'online'}>
+      <div style={{ position: 'relative', width: '100%', height: '100vh' }}>
+        <GameBoard />
+        <GameUI onLeaveGame={handleLeaveGame} />
+      </div>
+    </GameControllerProvider>
   );
 }
 

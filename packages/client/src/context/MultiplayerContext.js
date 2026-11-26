@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
+import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import socketManager from '../network/SocketManager';
 import { C2S, S2C, ROOM_STATES } from 'around-circle-shared';
 
@@ -183,7 +183,7 @@ export const MultiplayerProvider = ({ children }) => {
     };
   }, []);
 
-  const value = {
+  const value = useMemo(() => ({
     // Connection state
     isConnected,
     roomCode,
@@ -212,7 +212,12 @@ export const MultiplayerProvider = ({ children }) => {
     rollDice,
     selectPin,
     executeMove,
-  };
+  }), [
+    isConnected, roomCode, localPlayerId, isHost, players, roomState, error,
+    serverGameState, validMoves, lastMoveExecuted, diceRolled, gameOverData, noMovesData, disconnectedPlayer,
+    createRoom, joinRoom, leaveRoom, startGame,
+    rollDice, selectPin, executeMove
+  ]);
 
   return (
     <MultiplayerContext.Provider value={value}>

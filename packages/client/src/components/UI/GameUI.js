@@ -1,5 +1,6 @@
 import React from 'react';
 import { useGameState } from '../../context/GameContext';
+import { useGameController } from '../../context/GameControllerContext';
 import DicePanel from './DicePanel';
 import PlayerPanel from './PlayerPanel';
 
@@ -71,8 +72,9 @@ const styles = {
   }
 };
 
-function GameUI({ multiplayer, onLeaveGame }) {
+function GameUI({ onLeaveGame }) {
   const { state, actions } = useGameState();
+  const { isOnline } = useGameController();
   const { turn, result, ui, players } = state;
 
   const currentPlayer = players[turn.currentPlayer];
@@ -88,15 +90,9 @@ function GameUI({ multiplayer, onLeaveGame }) {
           </div>
           <button
             style={styles.playAgainButton}
-            onClick={() => {
-              if (onLeaveGame) {
-                onLeaveGame();
-              } else {
-                actions.resetGame();
-              }
-            }}
+            onClick={() => (isOnline ? onLeaveGame() : actions.resetGame())}
           >
-            {multiplayer ? 'Back to Lobby' : 'Play Again'}
+            {isOnline ? 'Back to Lobby' : 'Play Again'}
           </button>
         </div>
       </div>
@@ -111,7 +107,7 @@ function GameUI({ multiplayer, onLeaveGame }) {
           phase={turn.phase}
           movesRemaining={turn.movesRemaining}
         />
-        <DicePanel multiplayer={multiplayer} />
+        <DicePanel />
       </div>
 
       <div style={styles.bottomRow}>

@@ -1,66 +1,32 @@
-import React, { createContext, useContext, useReducer, useCallback } from 'react';
+import React, { createContext, useContext, useReducer, useMemo } from 'react';
 import { gameReducer, createInitialState, ACTIONS } from 'around-circle-shared';
 
 // Create context
 const GameContext = createContext(null);
 
+// Action dispatchers - dispatch is stable, so these are created once
+const createActions = (dispatch) => ({
+  initGame: (playerCount) => dispatch({ type: ACTIONS.INIT_GAME, payload: { playerCount } }),
+  rollDice: () => dispatch({ type: ACTIONS.ROLL_DICE }),
+  selectPin: (pinId) => dispatch({ type: ACTIONS.SELECT_PIN, payload: { pinId } }),
+  setValidMoves: (moves) => dispatch({ type: ACTIONS.SET_VALID_MOVES, payload: { moves } }),
+  executeMove: (move) => dispatch({ type: ACTIONS.EXECUTE_MOVE, payload: { move } }),
+  endAnimation: () => dispatch({ type: ACTIONS.END_ANIMATION }),
+  resolveTurn: () => dispatch({ type: ACTIONS.RESOLVE_TURN }),
+  passTurn: () => dispatch({ type: ACTIONS.PASS_TURN }),
+  setMessage: (message) => dispatch({ type: ACTIONS.SET_MESSAGE, payload: { message } }),
+  resetGame: (playerCount) => dispatch({ type: ACTIONS.RESET_GAME, payload: { playerCount } }),
+  syncState: (state) => dispatch({ type: ACTIONS.SYNC_STATE, payload: { state } })
+});
+
 // Provider component
 export const GameProvider = ({ children, initialPlayerCount = 4 }) => {
-  const [state, dispatch] = useReducer(gameReducer, createInitialState(initialPlayerCount));
-
-  // Action dispatchers
-  const actions = {
-    initGame: useCallback((playerCount) => {
-      dispatch({ type: ACTIONS.INIT_GAME, payload: { playerCount } });
-    }, []),
-
-    rollDice: useCallback(() => {
-      dispatch({ type: ACTIONS.ROLL_DICE });
-    }, []),
-
-    selectPin: useCallback((pinId) => {
-      dispatch({ type: ACTIONS.SELECT_PIN, payload: { pinId } });
-    }, []),
-
-    deselectPin: useCallback(() => {
-      dispatch({ type: ACTIONS.DESELECT_PIN });
-    }, []),
-
-    setValidMoves: useCallback((moves) => {
-      dispatch({ type: ACTIONS.SET_VALID_MOVES, payload: { moves } });
-    }, []),
-
-    executeMove: useCallback((move) => {
-      dispatch({ type: ACTIONS.EXECUTE_MOVE, payload: { move } });
-    }, []),
-
-    endAnimation: useCallback(() => {
-      dispatch({ type: ACTIONS.END_ANIMATION });
-    }, []),
-
-    resolveTurn: useCallback(() => {
-      dispatch({ type: ACTIONS.RESOLVE_TURN });
-    }, []),
-
-    passTurn: useCallback(() => {
-      dispatch({ type: ACTIONS.PASS_TURN });
-    }, []),
-
-    setMessage: useCallback((message) => {
-      dispatch({ type: ACTIONS.SET_MESSAGE, payload: { message } });
-    }, []),
-
-    resetGame: useCallback((playerCount) => {
-      dispatch({ type: ACTIONS.RESET_GAME, payload: { playerCount } });
-    }, []),
-
-    syncState: useCallback((state) => {
-      dispatch({ type: ACTIONS.SYNC_STATE, payload: { state } });
-    }, [])
-  };
+  const [state, dispatch] = useReducer(gameReducer, initialPlayerCount, createInitialState);
+  const actions = useMemo(() => createActions(dispatch), []);
+  const value = useMemo(() => ({ state, actions }), [state, actions]);
 
   return (
-    <GameContext.Provider value={{ state, dispatch, actions }}>
+    <GameContext.Provider value={value}>
       {children}
     </GameContext.Provider>
   );
@@ -74,5 +40,3 @@ export const useGameState = () => {
   }
   return context;
 };
-
-export { ACTIONS };

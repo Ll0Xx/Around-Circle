@@ -1,9 +1,7 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState } from 'react';
 import { useGameState } from '../../context/GameContext';
+import { useGameController } from '../../context/GameControllerContext';
 import { TURN_PHASES } from 'around-circle-shared';
-
-// How long an unusable roll stays on screen before the turn passes
-const NO_MOVES_DELAY = 2000;
 
 const styles = {
   panel: {
@@ -83,59 +81,26 @@ const DiceFace = ({ value, used }) => {
   );
 };
 
-function DicePanel({ multiplayer }) {
-  const { state, actions } = useGameState();
-  const { dice, turn, ui } = state;
+function DicePanel() {
+  const { state } = useGameState();
+  const { isMyTurn, rollDice } = useGameController();
+  const { dice, turn } = state;
   const [isHovered, setIsHovered] = useState(false);
 
-  const isMyTurn = !multiplayer || (multiplayer.localPlayerId === turn.currentPlayer);
   const canRoll = turn.phase === TURN_PHASES.ROLL_DICE && isMyTurn;
 
-  // Calculate how many of each die value have been used
-  const getUsedCount = (value) => {
-    return dice.usedDice.filter(d => d === value).length;
-  };
-
-  // Calculate how many of each die value are available
-  const getAvailableCount = (value) => {
-    const totalOfValue = (dice.availableDice || []).filter(d => d === value).length;
-    const usedOfValue = getUsedCount(value);
-    return totalOfValue - usedOfValue;
-  };
-
-  // Check if a specific die is fully used (for visual purposes)
+  // A die is spent once every copy of its value has been used (doubles give four)
   const isDieFullyUsed = (dieIndex) => {
-    if (!dice.values[dieIndex]) return false;
     const value = dice.values[dieIndex];
-    return getAvailableCount(value) === 0;
+    if (!value) return false;
+    const total = dice.availableDice.filter(d => d === value).length;
+    const used = dice.usedDice.filter(d => d === value).length;
+    return total - used === 0;
   };
 
-  const handleRoll = useCallback(() => {
-    if (!canRoll) return;
-
-    if (multiplayer) {
-      // Multiplayer: emit to server
-      multiplayer.rollDice();
-    } else {
-      // Single player: local dispatch
-      actions.rollDice();
-    }
-  }, [canRoll, actions, multiplayer]);
-
-  // Single-player turn flow (in multiplayer the server drives this):
-  // offer moves after a roll or move, hand over finished turns, pass unusable rolls
-  const { resolveTurn, passTurn } = actions;
-  React.useEffect(() => {
-    if (multiplayer) return;
-
-    const needsMoves = turn.phase === TURN_PHASES.SELECT_PIN && ui.validMoves.length === 0;
-    if (needsMoves || turn.phase === TURN_PHASES.NEXT_TURN) {
-      resolveTurn();
-    } else if (turn.phase === TURN_PHASES.NO_MOVES) {
-      const timer = setTimeout(passTurn, NO_MOVES_DELAY);
-      return () => clearTimeout(timer);
-    }
-  }, [turn.phase, ui.validMoves, resolveTurn, passTurn, multiplayer]);
+  const handleRoll = () => {
+    if (canRoll) rollDice();
+  };
 
   const buttonStyle = {
     ...styles.rollButton,
