@@ -42,12 +42,12 @@ function AppInner() {
     }
   }, [multiplayer.roomState]);
 
-  // Handle leaving room
+  // Back to the lobby when the room is gone (left, or the seat could not be reclaimed)
   useEffect(() => {
-    if (!multiplayer.roomCode && screen === 'waiting') {
+    if (!multiplayer.roomCode && !isDemo && screen !== 'lobby') {
       setScreen('lobby');
     }
-  }, [multiplayer.roomCode, screen]);
+  }, [multiplayer.roomCode, isDemo, screen]);
 
   const handleStartDemo = () => {
     setIsDemo(true);

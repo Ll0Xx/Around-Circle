@@ -9,7 +9,8 @@ class SocketManager {
   }
 
   connect() {
-    if (this.socket?.connected) return this.socket;
+    // Reuse the socket while it is still connecting; socket.io handles reconnection itself
+    if (this.socket) return this.socket;
 
     this.socket = io(SERVER_URL, {
       autoConnect: true,
@@ -41,10 +42,9 @@ class SocketManager {
     }
   }
 
+  // socket.io buffers events until the connection is up
   emit(event, data) {
-    if (this.socket?.connected) {
-      this.socket.emit(event, data);
-    }
+    this.socket?.emit(event, data);
   }
 
   on(event, callback) {

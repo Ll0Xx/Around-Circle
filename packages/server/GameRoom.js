@@ -1,21 +1,23 @@
+import { randomUUID } from 'node:crypto';
 import { ServerGameEngine } from './ServerGameEngine.js';
-import { S2C, ROOM_STATES, TURN_PHASES } from 'around-circle-shared';
+import { S2C, ROOM_STATES, TURN_PHASES, BOARD_CONFIG } from 'around-circle-shared';
 
 const RECONNECT_TIMEOUT = 60_000;  // 60 seconds
 const TURN_TIMEOUT = 30_000;       // 30 seconds for disconnected players
 const NO_MOVES_DELAY = 1_500;      // pause before passing an unusable roll
+const MAX_NAME_LENGTH = 20;
 
 export class GameRoom {
   constructor(code) {
     this.code = code;
     this.state = ROOM_STATES.LOBBY;
-    this.players = new Map(); // socketId -> { socket, playerId, name, connected }
+    this.players = new Map(); // socketId -> { socket, playerId, name, connected, reconnectToken }
     this.playerIdToSocket = new Map(); // playerId -> socketId
-    this.nextPlayerId = 1;
     this.hostSocketId = null;
     this.gameState = null;
     this.reconnectTimers = new Map();
     this.turnTimer = null;
+    this.turnTimerPlayer = null;
     this.createdAt = Date.now();
     this.lastActivity = Date.now();
   }
@@ -39,17 +41,21 @@ export class GameRoom {
       return null;
     }
 
-    if (this.playerCount >= 4) {
+    if (this.playerCount >= BOARD_CONFIG.MAX_PLAYERS) {
       socket.emit(S2C.ROOM_ERROR, { message: 'Room is full' });
       return null;
     }
 
-    const playerId = this.nextPlayerId++;
+    // Reuse ids freed by players who left, so every id maps to a board seat
+    let playerId = 1;
+    while (this.playerIdToSocket.has(playerId)) playerId++;
+
     const playerInfo = {
       socket,
       playerId,
-      name: playerName || `Player ${playerId}`,
-      connected: true
+      name: String(playerName ?? '').trim().slice(0, MAX_NAME_LENGTH) || `Player ${playerId}`,
+      connected: true,
+      reconnectToken: randomUUID()
     };
 
     this.players.set(socket.id, playerInfo);
@@ -62,14 +68,7 @@ export class GameRoom {
     socket.join(this.code);
     this.lastActivity = Date.now();
 
-    // Notify the joining player
-    socket.emit(S2C.ROOM_JOINED, {
-      roomCode: this.code,
-      playerId,
-      isHost: socket.id === this.hostSocketId
-    });
-
-    // Notify all players of room update
+    this._sendJoined(playerInfo);
     this._broadcastRoomUpdate();
 
     return playerId;
@@ -90,16 +89,12 @@ export class GameRoom {
         name: player.name
       });
 
-      // Start reconnect timer
       const timer = setTimeout(() => {
         this._forfeitPlayer(player.playerId);
       }, RECONNECT_TIMEOUT);
       this.reconnectTimers.set(player.playerId, timer);
 
-      // If it's this player's turn, start turn timeout
-      if (this.gameState && this.gameState.turn.currentPlayer === player.playerId) {
-        this._startTurnTimeout();
-      }
+      this._updateTurnTimer();
     } else {
       // In lobby, just remove the player
       this.players.delete(socket.id);
@@ -118,38 +113,34 @@ export class GameRoom {
     this.lastActivity = Date.now();
   }
 
-  // Handle reconnection
-  reconnectPlayer(socket, playerId) {
-    const oldSocketId = this.playerIdToSocket.get(playerId);
-    const player = oldSocketId ? this.players.get(oldSocketId) : null;
+  // Handle reconnection of a disconnected player, identified by the token sent on join
+  reconnectPlayer(socket, reconnectToken) {
+    const player = reconnectToken
+      ? [...this.players.values()].find(p => p.reconnectToken === reconnectToken)
+      : null;
 
     if (!player || player.connected) {
-      socket.emit(S2C.ROOM_ERROR, { message: 'Cannot reconnect' });
+      socket.emit(S2C.ROOM_RECONNECT_FAILED, { message: 'Cannot reconnect' });
       return false;
     }
 
-    // Clear reconnect timer
-    const timer = this.reconnectTimers.get(playerId);
-    if (timer) {
-      clearTimeout(timer);
-      this.reconnectTimers.delete(playerId);
-    }
+    const { playerId } = player;
+    clearTimeout(this.reconnectTimers.get(playerId));
+    this.reconnectTimers.delete(playerId);
 
     // Update socket mapping
+    const oldSocketId = this.playerIdToSocket.get(playerId);
     this.players.delete(oldSocketId);
     player.socket = socket;
     player.connected = true;
     this.players.set(socket.id, player);
     this.playerIdToSocket.set(playerId, socket.id);
+    if (this.hostSocketId === oldSocketId) {
+      this.hostSocketId = socket.id;
+    }
 
     socket.join(this.code);
-
-    // Send current state
-    socket.emit(S2C.ROOM_JOINED, {
-      roomCode: this.code,
-      playerId,
-      isHost: socket.id === this.hostSocketId
-    });
+    this._sendJoined(player);
 
     if (this.gameState) {
       socket.emit(S2C.GAME_STATE, {
@@ -157,6 +148,7 @@ export class GameRoom {
       });
     }
 
+    this._updateTurnTimer();
     this._broadcastRoomUpdate();
     this.lastActivity = Date.now();
     return true;
@@ -169,37 +161,26 @@ export class GameRoom {
       return;
     }
 
-    if (this.playerCount < 2) {
+    if (this.playerCount < BOARD_CONFIG.MIN_PLAYERS) {
       socket.emit(S2C.ROOM_ERROR, { message: 'Need at least 2 players' });
       return;
     }
 
-    // For 2-player games, assign diagonal positions [1, 4] instead of [1, 2]
-    let playerIds;
-    if (this.playerCount === 2) {
-      const sorted = [...this.players.values()].sort((a, b) => a.playerId - b.playerId);
-      playerIds = [1, 4];
-      sorted.forEach((playerInfo, i) => {
-        const oldId = playerInfo.playerId;
-        const newId = playerIds[i];
-        if (oldId !== newId) {
-          playerInfo.playerId = newId;
-          this.playerIdToSocket.delete(oldId);
-          this.playerIdToSocket.set(newId, playerInfo.socket.id);
-          // Notify this player of their new ID
-          playerInfo.socket.emit(S2C.ROOM_JOINED, {
-            roomCode: this.code,
-            playerId: newId,
-            isHost: playerInfo.socket.id === this.hostSocketId
-          });
-        }
-      });
-    } else {
-      playerIds = Array.from({ length: this.playerCount }, (_, i) => i + 1);
-    }
+    // Seat players in join order; 2-player games sit diagonally ([1, 4] instead of [1, 2])
+    const seats = this.playerCount === 2
+      ? [1, 4]
+      : Array.from({ length: this.playerCount }, (_, i) => i + 1);
+
+    this.playerIdToSocket.clear();
+    [...this.players.values()].forEach((playerInfo, i) => {
+      const changed = playerInfo.playerId !== seats[i];
+      playerInfo.playerId = seats[i];
+      this.playerIdToSocket.set(seats[i], playerInfo.socket.id);
+      if (changed) this._sendJoined(playerInfo);
+    });
 
     this.state = ROOM_STATES.PLAYING;
-    this.gameState = ServerGameEngine.createGame(playerIds);
+    this.gameState = ServerGameEngine.createGame(seats);
     this.lastActivity = Date.now();
 
     // Broadcast game started with initial state
@@ -321,12 +302,12 @@ export class GameRoom {
     }
 
     // Turn handed to the next player, or double 6s earned another roll
-    this._broadcastGameState(S2C.GAME_TURN_CHANGED);
+    this._turnChanged();
   }
 
   _passTurn() {
     this.gameState = ServerGameEngine.passTurn(this.gameState);
-    this._broadcastGameState(S2C.GAME_TURN_CHANGED);
+    this._turnChanged();
   }
 
   _emitToPlayer(playerId, event, data) {
@@ -378,17 +359,41 @@ export class GameRoom {
     });
   }
 
-  // Start turn timeout for disconnected player
-  _startTurnTimeout() {
-    this._clearTurnTimer();
-    this.turnTimer = setTimeout(() => {
-      if (!this.gameState) return;
+  // Tell a player which seat they have and how to reclaim it after a disconnect
+  _sendJoined(playerInfo) {
+    playerInfo.socket.emit(S2C.ROOM_JOINED, {
+      roomCode: this.code,
+      playerId: playerInfo.playerId,
+      isHost: playerInfo.socket.id === this.hostSocketId,
+      reconnectToken: playerInfo.reconnectToken
+    });
+  }
 
-      // Auto-skip the disconnected player's turn
-      if (this.gameState.turn.phase === TURN_PHASES.ROLL_DICE ||
-          this.gameState.turn.phase === TURN_PHASES.SELECT_PIN) {
+  _turnChanged() {
+    this._broadcastGameState(S2C.GAME_TURN_CHANGED);
+    this._updateTurnTimer();
+  }
+
+  // Skip the current player's turn if they stay disconnected for TURN_TIMEOUT
+  _updateTurnTimer() {
+    const skippedPlayer = this.gameState?.turn.currentPlayer;
+    const current = this.players.get(this.playerIdToSocket.get(skippedPlayer));
+    const shouldRun = this.state === ROOM_STATES.PLAYING && !current?.connected;
+
+    // Keep a running countdown when someone else (dis)connects
+    if (shouldRun && this.turnTimer && this.turnTimerPlayer === skippedPlayer) return;
+    this._clearTurnTimer();
+    if (!shouldRun) return;
+
+    this.turnTimerPlayer = skippedPlayer;
+    this.turnTimer = setTimeout(() => {
+      this.turnTimer = null;
+      const { phase, currentPlayer } = this.gameState.turn;
+      // NO_MOVES passes on its own; anything else means the turn already moved on
+      if (currentPlayer === skippedPlayer &&
+          (phase === TURN_PHASES.ROLL_DICE || phase === TURN_PHASES.SELECT_PIN)) {
         this.gameState = ServerGameEngine.advanceTurn(this.gameState);
-        this._broadcastGameState(S2C.GAME_TURN_CHANGED);
+        this._turnChanged();
       }
     }, TURN_TIMEOUT);
   }
@@ -397,19 +402,8 @@ export class GameRoom {
   _forfeitPlayer(playerId) {
     if (!this.gameState) return;
 
-    // Mark player as inactive
-    if (this.gameState.players[playerId]) {
-      this.gameState = {
-        ...this.gameState,
-        players: {
-          ...this.gameState.players,
-          [playerId]: {
-            ...this.gameState.players[playerId],
-            isActive: false
-          }
-        }
-      };
-    }
+    const previousPlayer = this.gameState.turn.currentPlayer;
+    this.gameState = ServerGameEngine.forfeitPlayer(this.gameState, playerId);
 
     // Remove from room
     const socketId = this.playerIdToSocket.get(playerId);
@@ -419,23 +413,17 @@ export class GameRoom {
     }
     this.reconnectTimers.delete(playerId);
 
-    // Check if only one player remains
-    const activePlayers = Object.values(this.gameState.players).filter(p => p.isActive);
-    if (activePlayers.length <= 1) {
-      // Game over - last remaining player wins
+    if (this.gameState.result.isGameOver) {
+      // Last remaining player wins
       this.state = ROOM_STATES.FINISHED;
-      const winner = activePlayers[0]?.id || null;
-      if (winner) {
-        this._broadcastToAll(S2C.GAME_OVER, { winner, rankings: [winner] });
-      }
+      this._broadcastToAll(S2C.GAME_OVER, {
+        winner: this.gameState.result.winner,
+        rankings: this.gameState.result.rankings
+      });
+      this._broadcastGameState(S2C.GAME_STATE);
       this._clearTimers();
-      return;
-    }
-
-    // If it was the forfeited player's turn, advance
-    if (this.gameState.turn.currentPlayer === playerId) {
-      this.gameState = ServerGameEngine.advanceTurn(this.gameState);
-      this._broadcastGameState(S2C.GAME_TURN_CHANGED);
+    } else if (this.gameState.turn.currentPlayer !== previousPlayer) {
+      this._turnChanged();
     }
 
     this._broadcastRoomUpdate();

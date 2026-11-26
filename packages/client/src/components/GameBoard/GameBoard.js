@@ -243,8 +243,9 @@ function GameBoard({ multiplayer }) {
       });
 
     // Animation loop
+    let frameId;
     const animate = () => {
-      requestAnimationFrame(animate);
+      frameId = requestAnimationFrame(animate);
       controls.update();
       renderer.render(scene, camera);
     };
@@ -276,6 +277,7 @@ function GameBoard({ multiplayer }) {
 
     // Cleanup
     return () => {
+      cancelAnimationFrame(frameId);
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', handleKeyDown);
       removeDebugVisualization(scene);

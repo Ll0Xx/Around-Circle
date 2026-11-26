@@ -4,6 +4,26 @@ import { C2S, S2C, ROOM_STATES } from 'around-circle-shared';
 
 const MultiplayerContext = createContext(null);
 
+// Seat in the current room, kept per browser tab so a dropped connection or reload can rejoin
+const SESSION_KEY = 'around-circle:session';
+
+const loadSession = () => {
+  try {
+    return JSON.parse(sessionStorage.getItem(SESSION_KEY));
+  } catch {
+    return null;
+  }
+};
+
+const saveSession = (session) => {
+  try {
+    if (session) sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    else sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    // Storage unavailable (private mode etc.) - reconnecting just won't survive a reload
+  }
+};
+
 export const MultiplayerProvider = ({ children }) => {
   const [isConnected, setIsConnected] = useState(false);
   const [roomCode, setRoomCode] = useState(null);
@@ -24,6 +44,18 @@ export const MultiplayerProvider = ({ children }) => {
 
   const listenersAttached = useRef(false);
 
+  const resetRoomState = useCallback(() => {
+    saveSession(null);
+    setRoomCode(null);
+    setLocalPlayerId(null);
+    setIsHost(false);
+    setPlayers([]);
+    setRoomState(null);
+    setServerGameState(null);
+    setValidMoves([]);
+    setGameOverData(null);
+  }, []);
+
   // Connect and set up listeners
   const connectToServer = useCallback(() => {
     const socket = socketManager.connect();
@@ -31,16 +63,27 @@ export const MultiplayerProvider = ({ children }) => {
     if (listenersAttached.current) return;
     listenersAttached.current = true;
 
-    socket.on('connect', () => setIsConnected(true));
+    socket.on('connect', () => {
+      setIsConnected(true);
+      // Every (re)connect gets a new socket id - reclaim our seat if we had one
+      const session = loadSession();
+      if (session) {
+        socket.emit(C2S.ROOM_JOIN, { roomCode: session.roomCode, reconnectToken: session.reconnectToken });
+      }
+    });
     socket.on('disconnect', () => setIsConnected(false));
 
     // Room events
-    socket.on(S2C.ROOM_JOINED, ({ roomCode: code, playerId, isHost: host }) => {
+    socket.on(S2C.ROOM_JOINED, ({ roomCode: code, playerId, isHost: host, reconnectToken }) => {
+      saveSession({ roomCode: code, reconnectToken });
       setRoomCode(code);
       setLocalPlayerId(playerId);
       setIsHost(host);
       setError(null);
     });
+
+    // Seat is gone (lobby left on disconnect, forfeited, or room closed)
+    socket.on(S2C.ROOM_RECONNECT_FAILED, resetRoomState);
 
     socket.on(S2C.ROOM_UPDATED, ({ roomCode: code, roomState: rs, players: pl }) => {
       setRoomCode(code);
@@ -92,7 +135,12 @@ export const MultiplayerProvider = ({ children }) => {
     socket.on(S2C.GAME_PLAYER_DISCONNECTED, ({ playerId, name }) => {
       setDisconnectedPlayer({ playerId, name, timestamp: Date.now() });
     });
-  }, []);
+  }, [resetRoomState]);
+
+  // Rejoin a game this tab was part of before a reload
+  useEffect(() => {
+    if (loadSession()) connectToServer();
+  }, [connectToServer]);
 
   // Room actions
   const createRoom = useCallback((playerName) => {
@@ -107,15 +155,8 @@ export const MultiplayerProvider = ({ children }) => {
 
   const leaveRoom = useCallback(() => {
     socketManager.emit(C2S.ROOM_LEAVE);
-    setRoomCode(null);
-    setLocalPlayerId(null);
-    setIsHost(false);
-    setPlayers([]);
-    setRoomState(null);
-    setServerGameState(null);
-    setValidMoves([]);
-    setGameOverData(null);
-  }, []);
+    resetRoomState();
+  }, [resetRoomState]);
 
   const startGame = useCallback(() => {
     socketManager.emit(C2S.GAME_START);

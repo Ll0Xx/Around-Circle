@@ -52,17 +52,18 @@ export class ServerGameEngine {
     return gameReducer(state, { type: ACTIONS.PASS_TURN });
   }
 
+  // Player did not reconnect in time
+  static forfeitPlayer(state, playerId) {
+    return gameReducer(state, { type: ACTIONS.FORFEIT_PLAYER, payload: { playerId } });
+  }
+
   // Get state suitable for sending to a specific client
-  // Strip validMoves from non-active players (anti-cheat)
+  // Only the current active player gets to see valid moves (anti-cheat)
   static getStateForClient(state, playerId) {
-    const clientState = JSON.parse(JSON.stringify(state));
-
-    // Only the current active player gets to see valid moves
-    if (state.turn.currentPlayer !== playerId) {
-      clientState.ui.validMoves = [];
-      clientState.ui.highlightedSpaces = [];
-    }
-
-    return clientState;
+    if (state.turn.currentPlayer === playerId) return state;
+    return {
+      ...state,
+      ui: { ...state.ui, validMoves: [], highlightedSpaces: [] }
+    };
   }
 }

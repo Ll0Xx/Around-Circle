@@ -52,28 +52,26 @@ io.on('connection', (socket) => {
   });
 
   // Join room
-  socket.on(C2S.ROOM_JOIN, ({ roomCode, playerName, reconnectPlayerId } = {}) => {
-    const code = (roomCode || '').toUpperCase().trim();
+  socket.on(C2S.ROOM_JOIN, ({ roomCode, playerName, reconnectToken } = {}) => {
+    const code = String(roomCode ?? '').toUpperCase().trim();
     const room = rooms.get(code);
 
     if (!room) {
-      socket.emit(S2C.ROOM_ERROR, { message: 'Room not found' });
-      return;
-    }
-
-    // Reconnection attempt
-    if (reconnectPlayerId) {
-      const success = room.reconnectPlayer(socket, reconnectPlayerId);
-      if (success) {
-        leaveCurrentRoom(socket); // leave old room mapping
-        socketToRoom.set(socket.id, code);
-        console.log(`[room:reconnect] ${socket.id} reconnected to ${code} as player ${reconnectPlayerId}`);
-      }
+      socket.emit(reconnectToken ? S2C.ROOM_RECONNECT_FAILED : S2C.ROOM_ERROR, { message: 'Room not found' });
       return;
     }
 
     // Leave any existing room
     leaveCurrentRoom(socket);
+
+    // Reconnection attempt
+    if (reconnectToken) {
+      if (room.reconnectPlayer(socket, reconnectToken)) {
+        socketToRoom.set(socket.id, code);
+        console.log(`[room:reconnect] ${socket.id} reconnected to ${code}`);
+      }
+      return;
+    }
 
     socketToRoom.set(socket.id, code);
     room.addPlayer(socket, playerName);
@@ -121,14 +119,7 @@ io.on('connection', (socket) => {
   // Disconnect
   socket.on('disconnect', () => {
     console.log(`[disconnect] ${socket.id}`);
-    const roomCode = socketToRoom.get(socket.id);
-    if (roomCode) {
-      const room = rooms.get(roomCode);
-      if (room) {
-        room.removePlayer(socket);
-      }
-      socketToRoom.delete(socket.id);
-    }
+    leaveCurrentRoom(socket);
   });
 });
 

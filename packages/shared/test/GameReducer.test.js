@@ -296,3 +296,32 @@ describe('PASS_TURN', () => {
     assert.equal(state.turn.grantExtraRoll, false);
   });
 });
+
+describe('FORFEIT_PLAYER', () => {
+  const forfeit = (state, playerId) => gameReducer(state, { type: ACTIONS.FORFEIT_PLAYER, payload: { playerId } });
+
+  test('removes the player from the rotation', () => {
+    const state = forfeit(createInitialState(4), 2);
+    assert.equal(state.players[2].isActive, false);
+    assert.equal(state.turn.currentPlayer, 1);
+    assert.equal(state.result.isGameOver, false);
+    assert.equal(gameReducer(state, { type: ACTIONS.NEXT_TURN }).turn.currentPlayer, 3);
+  });
+
+  test("hands over the turn when it was the forfeiting player's turn", () => {
+    const state = forfeit(roll(createInitialState(4), [1, 4]), 1);
+    assert.equal(state.turn.currentPlayer, 2);
+    assert.equal(state.turn.phase, TURN_PHASES.ROLL_DICE);
+  });
+
+  test('the last remaining player wins', () => {
+    const state = forfeit(createInitialState([1, 4]), 1);
+    assert.equal(state.turn.phase, TURN_PHASES.GAME_OVER);
+    assert.deepEqual(state.result, { isGameOver: true, winner: 4, rankings: [4] });
+  });
+
+  test('ignores unknown players', () => {
+    const state = createInitialState([1, 4]);
+    assert.equal(forfeit(state, 2), state);
+  });
+});

@@ -22,6 +22,7 @@ export const S2C = {
   ROOM_JOINED: 'room:joined',
   ROOM_UPDATED: 'room:updated',
   ROOM_ERROR: 'room:error',
+  ROOM_RECONNECT_FAILED: 'room:reconnectFailed',
   GAME_STARTED: 'game:started',
   GAME_STATE: 'game:state',
   GAME_DICE_ROLLED: 'game:diceRolled',

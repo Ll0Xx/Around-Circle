@@ -91,6 +91,7 @@ export const ACTIONS = {
   NEXT_TURN: 'NEXT_TURN',
   RESOLVE_TURN: 'RESOLVE_TURN',
   PASS_TURN: 'PASS_TURN',
+  FORFEIT_PLAYER: 'FORFEIT_PLAYER',
   SET_MESSAGE: 'SET_MESSAGE',
   RESET_GAME: 'RESET_GAME',
   SYNC_STATE: 'SYNC_STATE'
@@ -488,6 +489,44 @@ export const gameReducer = (state, action) => {
           message
         }
       };
+    }
+
+    case ACTIONS.FORFEIT_PLAYER: {
+      // A player left for good: drop them from the rotation, the last one standing wins
+      const { playerId } = action.payload;
+      if (!state.players[playerId]) return state;
+
+      const players = {
+        ...state.players,
+        [playerId]: { ...state.players[playerId], isActive: false }
+      };
+      const remaining = Object.values(players).filter(p => p.isActive);
+
+      if (remaining.length <= 1) {
+        const winner = remaining[0]?.id ?? null;
+        return {
+          ...state,
+          players,
+          turn: { ...state.turn, phase: TURN_PHASES.GAME_OVER },
+          ui: {
+            ...state.ui,
+            selectedPin: null,
+            validMoves: [],
+            highlightedSpaces: [],
+            message: winner ? `Player ${winner} wins!` : 'Game over'
+          },
+          result: {
+            isGameOver: true,
+            winner,
+            rankings: winner ? [...state.result.rankings, winner] : state.result.rankings
+          }
+        };
+      }
+
+      const next = { ...state, players };
+      return state.turn.currentPlayer === playerId
+        ? gameReducer(next, { type: ACTIONS.NEXT_TURN })
+        : next;
     }
 
     case ACTIONS.RESET_GAME: {
