@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 
+// Pointer travel (px) beyond which a press is a drag rather than a click
+const DRAG_THRESHOLD = 6;
+
 // Turns clicks on the canvas into onMoveClick(move) for move markers or onPinClick(pinId) for pins.
 // Markers win over pins, since a marker can sit on top of a capturable pin.
 export function useBoardClicks(containerRef, cameraRef, { pinsRef, highlightsRef, onPinClick, onMoveClick }) {
@@ -14,10 +17,20 @@ export function useBoardClicks(containerRef, cameraRef, { pinsRef, highlightsRef
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
+    let pressedAt = null;
+
+    const handlePointerDown = (event) => {
+      pressedAt = { x: event.clientX, y: event.clientY };
+    };
 
     const handleClick = (event) => {
       const camera = cameraRef.current;
       if (!camera) return;
+
+      // The pointer moved between press and release: that was a drag to look around
+      if (pressedAt && Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > DRAG_THRESHOLD) {
+        return;
+      }
 
       const rect = container.getBoundingClientRect();
       pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -42,7 +55,11 @@ export function useBoardClicks(containerRef, cameraRef, { pinsRef, highlightsRef
       }
     };
 
+    container.addEventListener('pointerdown', handlePointerDown);
     container.addEventListener('click', handleClick);
-    return () => container.removeEventListener('click', handleClick);
+    return () => {
+      container.removeEventListener('pointerdown', handlePointerDown);
+      container.removeEventListener('click', handleClick);
+    };
   }, [containerRef, cameraRef, pinsRef, highlightsRef]);
 }

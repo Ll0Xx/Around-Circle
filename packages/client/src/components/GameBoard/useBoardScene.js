@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
+import { createCameraRig } from './cameraRig';
+import { getStartSlotPosition3D } from '../../utils/positionCalculator';
 import {
   initDebugVisualization,
   removeDebugVisualization,
@@ -15,14 +17,24 @@ import gameFieldTexture from '../../assets/textures/Texture_Color.001.png';
 // Board debug markers (press D) are a development aid only
 export const DEBUG_AVAILABLE = process.env.NODE_ENV === 'development';
 
-// Camera XZ offset per player
-// Blue  (1, NW) and Red  (4, SW) are both on the left side → both view from east (+X)
-// Yellow(2, NE) and Green(3, SE) are both on the right side → Yellow from south, Green from west
-const PLAYER_CAMERA_OFFSETS = {
-  1: [ 1,  0], // Blue:   camera from east  → Blue appears upper-left
-  2: [ 0,  1], // Yellow: camera from south
-  3: [-1,  0], // Green:  camera from west
-  4: [ 1,  0], // Red:    camera from east  → Red  appears upper-right (avoids Yellow territory)
+// Base camera distance relative to the board size, and how far the player may zoom from it
+const VIEW_DISTANCE = 1.35;
+const ZOOM_RANGE = [0.45, 1.6];
+
+// Which board edge a player sits at: each start area lies along the edge of its own arm,
+// so the dominant axis of the start slots' center points to that edge
+const playerSide = (playerId) => {
+  const slots = [1, 2, 3, 4, 5, 6].map(slot => getStartSlotPosition3D(playerId, slot));
+  const x = slots.reduce((sum, p) => sum + p.x, 0);
+  const z = slots.reduce((sum, p) => sum + p.z, 0);
+  return Math.abs(x) > Math.abs(z) ? [Math.sign(x), 0] : [0, Math.sign(z)];
+};
+
+// Camera position behind `playerId`'s edge of the board (null = diagonal overview), 45° above it
+const baseCameraPosition = (playerId, distance) => {
+  const [ox, oz] = playerId ? playerSide(playerId) : [Math.SQRT1_2, Math.SQRT1_2];
+  const ground = distance * Math.SQRT1_2;
+  return new THREE.Vector3(ox * ground, ground, oz * ground);
 };
 
 const loadTexture = () => new Promise((resolve) => {
@@ -43,13 +55,15 @@ const loadModel = () => new Promise((resolve, reject) => {
 });
 
 // Sets up the Three.js renderer, camera, lights and board model inside `containerRef`.
-// The camera faces the board from `viewerPlayerId`'s side (null = default diagonal view).
+// The camera rests facing the board from `viewerPlayerId`'s side (null = default diagonal view)
+// and turns smoothly when the viewer changes.
 export function useBoardScene(containerRef, viewerPlayerId) {
   const sceneRef = useRef(null);
   const cameraRef = useRef(null);
+  const rigRef = useRef(null);
+  const viewDistanceRef = useRef(null); // known once the model has loaded
   const [debugVisible, setDebugVisible] = useState(false);
 
-  // Only read once the model has loaded; the board is not re-oriented mid-game
   const viewerRef = useRef(viewerPlayerId);
   viewerRef.current = viewerPlayerId;
 
@@ -82,13 +96,11 @@ export function useBoardScene(containerRef, viewerPlayerId) {
     renderer.toneMappingExposure = 1;
     container.appendChild(renderer.domElement);
 
-    // Orbit Controls
+    // Orbit Controls - only active while looking around (see cameraRig)
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.05;
-    controls.minDistance = 2;
-    controls.maxDistance = 20;
     controls.maxPolarAngle = Math.PI / 2.2; // Prevent going below board
+    const rig = createCameraRig(camera, controls);
+    rigRef.current = rig;
 
     // Lighting
     scene.add(new THREE.AmbientLight(0xffffff, 0.6));
@@ -132,12 +144,11 @@ export function useBoardScene(containerRef, viewerPlayerId) {
 
         scene.add(model);
 
-        const distance = maxDim * scale * 2;
-        const [ox, oz] = PLAYER_CAMERA_OFFSETS[viewerRef.current] ?? [1, 1];
-        camera.position.set(ox * distance, distance, oz * distance);
-        camera.lookAt(0, 0, 0);
-        controls.target.set(0, 0, 0);
-        controls.update();
+        const distance = maxDim * scale * VIEW_DISTANCE * Math.SQRT2;
+        viewDistanceRef.current = distance;
+        controls.minDistance = distance * ZOOM_RANGE[0];
+        controls.maxDistance = distance * ZOOM_RANGE[1];
+        rig.setBase(baseCameraPosition(viewerRef.current, distance), { animate: false });
 
         if (DEBUG_AVAILABLE) {
           const debugGroup = initDebugVisualization(scene);
@@ -152,7 +163,7 @@ export function useBoardScene(containerRef, viewerPlayerId) {
     let frameId;
     const animate = () => {
       frameId = requestAnimationFrame(animate);
-      controls.update();
+      rig.update();
       renderer.render(scene, camera);
     };
     animate();
@@ -180,6 +191,7 @@ export function useBoardScene(containerRef, viewerPlayerId) {
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', handleKeyDown);
       removeDebugVisualization(scene);
+      rig.dispose();
       controls.dispose();
 
       if (container.contains(renderer.domElement)) {
@@ -188,8 +200,18 @@ export function useBoardScene(containerRef, viewerPlayerId) {
       renderer.dispose();
       sceneRef.current = null;
       cameraRef.current = null;
+      rigRef.current = null;
+      viewDistanceRef.current = null;
     };
   }, [containerRef]);
+
+  // Turn to the new viewer's side (local games follow the current player)
+  useEffect(() => {
+    const distance = viewDistanceRef.current;
+    if (rigRef.current && distance) {
+      rigRef.current.setBase(baseCameraPosition(viewerPlayerId, distance), { animate: true });
+    }
+  }, [viewerPlayerId]);
 
   return { sceneRef, cameraRef, debugVisible };
 }

@@ -10,8 +10,8 @@ import { useBoardClicks } from './useBoardClicks';
 
 const debugBadgeStyle = (visible) => ({
   position: 'absolute',
-  top: '10px',
-  left: '10px',
+  bottom: '44px',
+  left: '20px',
   padding: '8px 12px',
   backgroundColor: visible ? 'rgba(255, 100, 100, 0.8)' : 'rgba(100, 100, 100, 0.6)',
   color: 'white',
@@ -22,12 +22,24 @@ const debugBadgeStyle = (visible) => ({
   zIndex: 100,
 });
 
+const hintStyle = {
+  position: 'absolute',
+  left: '20px',
+  bottom: '20px',
+  color: 'rgba(255, 255, 255, 0.6)',
+  fontSize: '12px',
+  fontFamily: 'Arial, sans-serif',
+  pointerEvents: 'none',
+};
+
 function GameBoard() {
   const containerRef = useRef(null);
   const { state, actions } = useGameState();
   const controller = useGameController();
 
-  const { sceneRef, cameraRef, debugVisible } = useBoardScene(containerRef, controller.localPlayerId);
+  // Online: your own side. Local (one screen): whoever's turn it is
+  const viewerId = controller.isOnline ? controller.localPlayerId : state.turn.currentPlayer;
+  const { sceneRef, cameraRef, debugVisible } = useBoardScene(containerRef, viewerId);
   const pinsRef = usePinMeshes(sceneRef, state, actions.endAnimation);
   const highlightsRef = useMoveHighlights(sceneRef, state.ui.validMoves, state.ui.selectedPin);
 
@@ -71,9 +83,9 @@ function GameBoard() {
           width: '100%',
           height: '100%',
           overflow: 'hidden',
-          cursor: 'grab',
         }}
       />
+      <div style={hintStyle}>Hold right mouse button or Space and drag to look around · Scroll to zoom</div>
       {DEBUG_AVAILABLE && (
         <div style={debugBadgeStyle(debugVisible)}>
           DEBUG: {debugVisible ? 'ON' : 'OFF'} (Press D to toggle)
