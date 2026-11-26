@@ -46,8 +46,6 @@ const getPhaseText = (phase) => {
       return 'Roll the dice';
     case TURN_PHASES.SELECT_PIN:
       return 'Select a pin to move';
-    case TURN_PHASES.SELECT_MOVE:
-      return 'Select where to move';
     case TURN_PHASES.ANIMATING:
       return 'Moving...';
     case TURN_PHASES.NEXT_TURN:

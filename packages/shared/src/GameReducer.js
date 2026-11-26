@@ -82,18 +82,14 @@ export const createInitialState = (playerIdsOrCount = 4) => {
 export const ACTIONS = {
   INIT_GAME: 'INIT_GAME',
   ROLL_DICE: 'ROLL_DICE',
-  SET_DICE_VALUES: 'SET_DICE_VALUES',
   SELECT_PIN: 'SELECT_PIN',
   DESELECT_PIN: 'DESELECT_PIN',
   SET_VALID_MOVES: 'SET_VALID_MOVES',
   EXECUTE_MOVE: 'EXECUTE_MOVE',
-  CAPTURE_PIN: 'CAPTURE_PIN',
-  START_ANIMATION: 'START_ANIMATION',
   END_ANIMATION: 'END_ANIMATION',
   NEXT_TURN: 'NEXT_TURN',
   SET_PHASE: 'SET_PHASE',
   SET_MESSAGE: 'SET_MESSAGE',
-  SET_WINNER: 'SET_WINNER',
   RESET_GAME: 'RESET_GAME',
   SYNC_STATE: 'SYNC_STATE'
 };
@@ -183,18 +179,6 @@ export const gameReducer = (state, action) => {
           message: doubles
             ? `Doubles! You get ${movesRemaining} moves of ${values[0]}`
             : `Rolled ${values[0]} and ${values[1]}`
-        }
-      };
-    }
-
-    case ACTIONS.SET_DICE_VALUES: {
-      // For testing/debugging - manually set dice values
-      const { values } = action.payload;
-      return {
-        ...state,
-        dice: {
-          ...state.dice,
-          values
         }
       };
     }
@@ -354,21 +338,6 @@ export const gameReducer = (state, action) => {
       };
     }
 
-    case ACTIONS.START_ANIMATION: {
-      const { pinId } = action.payload;
-      return {
-        ...state,
-        turn: {
-          ...state.turn,
-          phase: TURN_PHASES.ANIMATING
-        },
-        ui: {
-          ...state.ui,
-          animatingPin: pinId
-        }
-      };
-    }
-
     case ACTIONS.END_ANIMATION: {
       const { movesRemaining, grantExtraRoll } = state.turn;
 
@@ -487,22 +456,6 @@ export const gameReducer = (state, action) => {
         ui: {
           ...state.ui,
           message
-        }
-      };
-    }
-
-    case ACTIONS.SET_WINNER: {
-      const { playerId } = action.payload;
-      return {
-        ...state,
-        result: {
-          isGameOver: true,
-          winner: playerId,
-          rankings: [...state.result.rankings, playerId]
-        },
-        turn: {
-          ...state.turn,
-          phase: TURN_PHASES.GAME_OVER
         }
       };
     }

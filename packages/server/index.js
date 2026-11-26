@@ -3,7 +3,7 @@ import { createServer } from 'http';
 import { Server } from 'socket.io';
 import { GameRoom } from './GameRoom.js';
 import { generateRoomCode, releaseRoomCode } from './roomCodes.js';
-import { C2S, S2C } from './protocol.js';
+import { C2S, S2C, ROOM_STATES } from 'around-circle-shared';
 
 const PORT = process.env.PORT || 3001;
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN
@@ -158,7 +158,7 @@ function leaveCurrentRoom(socket) {
     room.removePlayer(socket);
 
     // Clean up empty lobby rooms
-    if (room.isEmpty && room.state === 'LOBBY') {
+    if (room.isEmpty && room.state === ROOM_STATES.LOBBY) {
       room.destroy();
       rooms.delete(code);
       releaseRoomCode(code);
@@ -179,7 +179,7 @@ setInterval(() => {
 
     const isStale =
       (room.isEmpty && now - room.lastActivity > emptyTimeout) ||
-      (room.state === 'FINISHED' && now - room.lastActivity > finishedTimeout);
+      (room.state === ROOM_STATES.FINISHED && now - room.lastActivity > finishedTimeout);
 
     if (isStale) {
       room.destroy();

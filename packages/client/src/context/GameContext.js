@@ -18,10 +18,6 @@ export const GameProvider = ({ children, initialPlayerCount = 4 }) => {
       dispatch({ type: ACTIONS.ROLL_DICE });
     }, []),
 
-    setDiceValues: useCallback((values) => {
-      dispatch({ type: ACTIONS.SET_DICE_VALUES, payload: { values } });
-    }, []),
-
     selectPin: useCallback((pinId) => {
       dispatch({ type: ACTIONS.SELECT_PIN, payload: { pinId } });
     }, []),
@@ -36,10 +32,6 @@ export const GameProvider = ({ children, initialPlayerCount = 4 }) => {
 
     executeMove: useCallback((move) => {
       dispatch({ type: ACTIONS.EXECUTE_MOVE, payload: { move } });
-    }, []),
-
-    startAnimation: useCallback((pinId) => {
-      dispatch({ type: ACTIONS.START_ANIMATION, payload: { pinId } });
     }, []),
 
     endAnimation: useCallback(() => {

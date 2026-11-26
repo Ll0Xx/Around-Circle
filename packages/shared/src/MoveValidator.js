@@ -249,11 +249,7 @@ export class MoveValidator {
     const cornerIndex = INNER_CORNERS.indexOf(currentPos);
     if (cornerIndex === -1) return moves;
 
-    // Block shortcuts if pin is near home entry (can't skip past home)
     const distanceToHome = this.getDistanceToHomeEntry(currentPos, pin.playerId);
-    if (distanceToHome <= BOARD_CONFIG.HOME_SLOTS) {
-      return moves;
-    }
 
     // Shortcuts only work with rolls 1, 2, or 3
     for (const die of availableDice) {
@@ -312,15 +308,6 @@ export class MoveValidator {
       }
     }
     return false;
-  }
-
-  // Calculate distance from player's entry point
-  getDistanceFromEntry(trackPos, playerId) {
-    const entryPoint = PLAYER_ENTRY_POINTS[playerId];
-    if (trackPos >= entryPoint) {
-      return trackPos - entryPoint;
-    }
-    return BOARD_CONFIG.MAIN_TRACK_LENGTH - entryPoint + trackPos;
   }
 
   // Calculate distance to home entry

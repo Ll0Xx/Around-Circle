@@ -1,12 +1,5 @@
 import { ServerGameEngine } from './ServerGameEngine.js';
-import { S2C } from './protocol.js';
-import { TURN_PHASES } from 'around-circle-shared';
-
-const ROOM_STATES = {
-  LOBBY: 'LOBBY',
-  PLAYING: 'PLAYING',
-  FINISHED: 'FINISHED'
-};
+import { S2C, ROOM_STATES, TURN_PHASES } from 'around-circle-shared';
 
 const RECONNECT_TIMEOUT = 60_000;  // 60 seconds
 const TURN_TIMEOUT = 30_000;       // 30 seconds for disconnected players

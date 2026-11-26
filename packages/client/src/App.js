@@ -5,6 +5,7 @@ import GameBoard from './components/GameBoard/GameBoard';
 import GameUI from './components/UI/GameUI';
 import LobbyScreen from './components/UI/LobbyScreen';
 import WaitingRoom from './components/UI/WaitingRoom';
+import { ROOM_STATES } from 'around-circle-shared';
 
 // Inner component that handles screen routing and multiplayer state syncing
 function AppInner() {
@@ -28,14 +29,14 @@ function AppInner() {
 
   // Transition to waiting room when room is joined
   useEffect(() => {
-    if (multiplayer.roomCode && multiplayer.roomState === 'LOBBY') {
+    if (multiplayer.roomCode && multiplayer.roomState === ROOM_STATES.LOBBY) {
       setScreen('waiting');
     }
   }, [multiplayer.roomCode, multiplayer.roomState]);
 
   // Transition to game when game starts
   useEffect(() => {
-    if (multiplayer.roomState === 'PLAYING') {
+    if (multiplayer.roomState === ROOM_STATES.PLAYING) {
       setIsDemo(false);
       setScreen('game');
     }

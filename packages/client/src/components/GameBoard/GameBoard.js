@@ -56,7 +56,7 @@ function GameBoard({ multiplayer }) {
     const { turn, players, ui } = state;
 
     // Only allow selection during SELECT_PIN phase
-    if (turn.phase !== TURN_PHASES.SELECT_PIN && turn.phase !== TURN_PHASES.SELECT_MOVE) {
+    if (turn.phase !== TURN_PHASES.SELECT_PIN) {
       return;
     }
 

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useMultiplayer } from '../../context/MultiplayerContext';
-import { PLAYER_COLORS } from 'around-circle-shared';
 
 const styles = {
   container: {

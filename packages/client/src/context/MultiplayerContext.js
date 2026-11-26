@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import socketManager from '../network/SocketManager';
-import { C2S, S2C } from '../network/protocol';
+import { C2S, S2C, ROOM_STATES } from 'around-circle-shared';
 
 const MultiplayerContext = createContext(null);
 
@@ -55,7 +55,7 @@ export const MultiplayerProvider = ({ children }) => {
 
     // Game events
     socket.on(S2C.GAME_STARTED, ({ state }) => {
-      setRoomState('PLAYING');
+      setRoomState(ROOM_STATES.PLAYING);
       setServerGameState(state);
     });
 

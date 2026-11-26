@@ -24,45 +24,6 @@ export function createPinMesh(playerId, colorHex) {
   return mesh;
 }
 
-// Create all pins for a player and add to scene
-export function createPlayerPins(scene, player, pinsRef, getPosition3D) {
-  const pins = [];
-
-  player.pins.forEach(pinState => {
-    const mesh = createPinMesh(player.id, player.colorHex);
-
-    // Store pin ID in userData for raycasting
-    mesh.userData = {
-      pinId: pinState.id,
-      playerId: player.id,
-      type: 'pin'
-    };
-
-    // Set initial position
-    const pos = getPosition3D(pinState);
-    mesh.position.set(pos.x, pos.y, pos.z);
-
-    scene.add(mesh);
-    pinsRef.current[pinState.id] = mesh;
-    pins.push(mesh);
-  });
-
-  return pins;
-}
-
-// Update pin positions based on game state
-export function updatePinPositions(pinsRef, players, getPosition3D) {
-  Object.values(players).forEach(player => {
-    player.pins.forEach(pinState => {
-      const mesh = pinsRef.current[pinState.id];
-      if (mesh) {
-        const pos = getPosition3D(pinState);
-        mesh.position.set(pos.x, pos.y, pos.z);
-      }
-    });
-  });
-}
-
 // Highlight a pin (for selection)
 export function highlightPin(mesh, highlight = true) {
   if (!mesh || !mesh.material) return;

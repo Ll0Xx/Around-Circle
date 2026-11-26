@@ -334,38 +334,3 @@ export function getMoveTargetPosition3D(location, position, playerId) {
   }
 }
 
-// Debug helpers
-export function generateTrackMarkerPositions() {
-  return TRACK_POSITIONS.map((gridPos, index) => ({
-    index,
-    ...gridTo3D(gridPos.col, gridPos.row)
-  }));
-}
-
-export function generateStartMarkerPositions() {
-  const positions = [];
-  for (let player = 1; player <= 4; player++) {
-    for (let slot = 1; slot <= BOARD_CONFIG.START_SLOTS; slot++) {
-      positions.push({
-        playerId: player,
-        slot,
-        ...getStartSlotPosition3D(player, slot)
-      });
-    }
-  }
-  return positions;
-}
-
-export function generateHomeMarkerPositions() {
-  const positions = [];
-  for (let player = 1; player <= 4; player++) {
-    for (let slot = 1; slot <= BOARD_CONFIG.HOME_SLOTS; slot++) {
-      positions.push({
-        playerId: player,
-        slot,
-        ...getHomeSlotPosition3D(player, slot)
-      });
-    }
-  }
-  return positions;
-}

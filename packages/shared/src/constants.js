@@ -22,18 +22,9 @@ export const BOARD_CONFIG = {
   MIN_PLAYERS: 2
 };
 
-export const SPACE_TYPES = {
-  MAIN_TRACK: 'main_track',
-  START_SLOT: 'start_slot',
-  HOME_SLOT: 'home_slot',
-  CORNER_INNER: 'corner_inner',
-  CORNER_OUTER: 'corner_outer'
-};
-
 export const TURN_PHASES = {
   ROLL_DICE: 'ROLL_DICE',
   SELECT_PIN: 'SELECT_PIN',
-  SELECT_MOVE: 'SELECT_MOVE',
   ANIMATING: 'ANIMATING',
   NEXT_TURN: 'NEXT_TURN',
   GAME_OVER: 'GAME_OVER'
@@ -67,12 +58,3 @@ export const PLAYER_HOME_ENTRIES = {
 // Inner corners for shortcuts (at the junctions of the cross arms)
 // Positions: 6 (top-left), 24 (top-right), 42 (bottom-right), 60 (bottom-left)
 export const INNER_CORNERS = [6, 24, 42, 60];
-
-// Shortcut mappings: from inner corner to opposite inner corner
-// Rolling 1, 2, or 3 at an inner corner allows jumping to opposite corner
-export const SHORTCUT_MAPPINGS = {
-  6: 42,   // Jump from top-left corner to bottom-right corner
-  24: 60,  // Jump from top-right corner to bottom-left corner
-  42: 6,   // Jump from bottom-right corner to top-left corner
-  60: 24   // Jump from bottom-left corner to top-right corner
-};

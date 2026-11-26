@@ -1,4 +1,10 @@
-// WebSocket event name constants
+// WebSocket event names and room lifecycle states shared by server and client
+
+export const ROOM_STATES = {
+  LOBBY: 'LOBBY',
+  PLAYING: 'PLAYING',
+  FINISHED: 'FINISHED'
+};
 
 // Client -> Server
 export const C2S = {
@@ -13,7 +19,6 @@ export const C2S = {
 
 // Server -> Client
 export const S2C = {
-  ROOM_CREATED: 'room:created',
   ROOM_JOINED: 'room:joined',
   ROOM_UPDATED: 'room:updated',
   ROOM_ERROR: 'room:error',
