@@ -1,3 +1,6 @@
 .idea/
 .vscode/
 .DS_Store
+
+# dependencies (npm workspaces install at the root)
+node_modules/

@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # Shared rules engine + server room tests
+      - run: npm test
+
+      # Production client build; CI=true turns lint warnings into errors
+      - run: npm run build
+        env:
+          CI: true

@@ -1,0 +1,19 @@
+{
+  "name": "around-circle",
+  "private": true,
+  "description": "Around Circle - a multiplayer board game: shared rules engine, Socket.IO server and React/Three.js client.",
+  "workspaces": [
+    "packages/shared",
+    "packages/server",
+    "packages/client"
+  ],
+  "scripts": {
+    "start:server": "npm start -w packages/server",
+    "start:client": "npm start -w packages/client",
+    "test": "npm test -w packages/shared -w packages/server",
+    "build": "npm run build -w packages/client"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
