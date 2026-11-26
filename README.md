@@ -59,6 +59,10 @@ build on every push and pull request.
 | `CLIENT_ORIGIN` | server — allowed CORS origins, comma-separated | `http://localhost:3000,http://127.0.0.1:3000` |
 | `REACT_APP_SERVER_URL` | client — game server URL, fixed at build time | `http://localhost:3001` |
 
+## Deploying
+
+Free hosting on Render (server) and Cloudflare Pages (client): see [docs/DEPLOY.md](docs/DEPLOY.md).
+
 ## Docker
 
 ```bash

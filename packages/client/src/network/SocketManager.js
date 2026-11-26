@@ -15,7 +15,8 @@ class SocketManager {
     this.socket = io(SERVER_URL, {
       autoConnect: true,
       reconnection: true,
-      reconnectionAttempts: 10,
+      // Keep trying: a free-tier server can take a minute to wake up
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
     });

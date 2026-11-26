@@ -1,0 +1,17 @@
+# Render Blueprint for the game server (https://render.com/docs/blueprint-spec).
+# The client is hosted separately on Cloudflare Pages - see docs/DEPLOY.md.
+services:
+  - type: web
+    name: around-circle-server
+    runtime: node
+    plan: free
+    region: frankfurt   # closest to Europe; the default is oregon (US)
+    # Install only the server workspace (and the shared engine it links to)
+    buildCommand: npm ci --omit=dev -w packages/server
+    startCommand: npm run start:server
+    healthCheckPath: /
+    envVars:
+      # Allowed client origins (comma-separated), e.g. https://around-circle.pages.dev
+      # Set in the Render dashboard once the Pages URL is known
+      - key: CLIENT_ORIGIN
+        sync: false

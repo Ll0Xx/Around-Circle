@@ -203,6 +203,7 @@ export const MultiplayerProvider = ({ children }) => {
     disconnectedPlayer,
 
     // Room actions
+    connect: connectToServer,
     createRoom,
     joinRoom,
     leaveRoom,
@@ -215,7 +216,7 @@ export const MultiplayerProvider = ({ children }) => {
   }), [
     isConnected, roomCode, localPlayerId, isHost, players, roomState, error,
     serverGameState, validMoves, lastMoveExecuted, diceRolled, gameOverData, noMovesData, disconnectedPlayer,
-    createRoom, joinRoom, leaveRoom, startGame,
+    connectToServer, createRoom, joinRoom, leaveRoom, startGame,
     rollDice, selectPin, executeMove
   ]);
 

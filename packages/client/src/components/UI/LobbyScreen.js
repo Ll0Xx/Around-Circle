@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useMultiplayer } from '../../context/MultiplayerContext';
 
 const styles = {
@@ -73,13 +73,36 @@ const styles = {
     fontSize: '14px',
     textAlign: 'center',
   },
+  status: {
+    color: '#aaaaaa',
+    fontSize: '13px',
+    textAlign: 'center',
+  },
 };
 
+// Show the "waking up" notice only when connecting takes noticeably long
+const SLOW_CONNECT_MS = 1500;
+
 function LobbyScreen({ onStartDemo }) {
-  const { createRoom, joinRoom, error } = useMultiplayer();
+  const { connect, isConnected, createRoom, joinRoom, error } = useMultiplayer();
   const [playerName, setPlayerName] = useState('');
   const [joinCode, setJoinCode] = useState('');
   const [mode, setMode] = useState('menu'); // menu | join
+  const [slowConnect, setSlowConnect] = useState(false);
+
+  // Start connecting right away, so a sleeping server is already waking up when the player clicks
+  useEffect(() => {
+    connect();
+  }, [connect]);
+
+  useEffect(() => {
+    if (isConnected) {
+      setSlowConnect(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlowConnect(true), SLOW_CONNECT_MS);
+    return () => clearTimeout(timer);
+  }, [isConnected]);
 
   const handleCreate = () => {
     createRoom(playerName || 'Player');
@@ -158,6 +181,12 @@ function LobbyScreen({ onStartDemo }) {
         )}
 
         {error && <div style={styles.error}>{error}</div>}
+        {slowConnect && !isConnected && (
+          <div style={styles.status}>
+            Connecting to the game server… it may take up to a minute to wake up.
+            The demo works offline.
+          </div>
+        )}
       </div>
     </div>
   );
