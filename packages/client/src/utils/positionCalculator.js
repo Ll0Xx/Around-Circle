@@ -9,13 +9,10 @@ import { BOARD_CONFIG, PIN_LOCATIONS } from 'around-circle-shared';
 
 const GRID_SPACING = 0.2125;  // Spacing between positions in 3D units
 
-// Pin dimensions
-export const PIN_HEIGHT = 0.2;
-export const PIN_RADIUS = 0.06;
-
-// Height levels
-const BOARD_SURFACE_Y = 0.15;
-const PIN_Y = BOARD_SURFACE_Y + PIN_HEIGHT / 2;
+// Top surface of the board model (game_field.glb as loaded by useBoardScene). Positions sit on
+// it at the center of each hole; the holes go through the board with a radius of 0.051.
+export const BOARD_SURFACE_Y = 0.203;
+export const HOLE_RADIUS = 0.051;
 
 // Grid center (column 10, row 10 is center of the cross)
 const CENTER_COL = 10;
@@ -25,7 +22,7 @@ const CENTER_ROW = 10;
 function gridTo3D(col, row) {
   return {
     x: (col - CENTER_COL) * GRID_SPACING,
-    y: PIN_Y,
+    y: BOARD_SURFACE_Y,
     z: (row - CENTER_ROW) * GRID_SPACING
   };
 }
@@ -272,7 +269,7 @@ export function getTrackPosition3D(trackIndex) {
 
   if (idx >= TRACK_POSITIONS.length) {
     console.warn('Track index out of bounds:', trackIndex, 'max:', TRACK_POSITIONS.length);
-    return { x: 0, y: PIN_Y, z: 0 };
+    return { x: 0, y: BOARD_SURFACE_Y, z: 0 };
   }
 
   const gridPos = TRACK_POSITIONS[idx];
@@ -283,7 +280,7 @@ export function getStartSlotPosition3D(playerId, slotNumber) {
   const playerStarts = START_POSITIONS[playerId];
   if (!playerStarts || slotNumber < 1 || slotNumber > 6) {
     console.warn('Invalid start position:', playerId, slotNumber);
-    return { x: 0, y: PIN_Y, z: 0 };
+    return { x: 0, y: BOARD_SURFACE_Y, z: 0 };
   }
 
   const gridPos = playerStarts[slotNumber - 1];
@@ -294,7 +291,7 @@ export function getHomeSlotPosition3D(playerId, slotNumber) {
   const playerHomes = HOME_POSITIONS[playerId];
   if (!playerHomes || slotNumber < 1 || slotNumber > 6) {
     console.warn('Invalid home position:', playerId, slotNumber);
-    return { x: 0, y: PIN_Y, z: 0 };
+    return { x: 0, y: BOARD_SURFACE_Y, z: 0 };
   }
 
   const gridPos = playerHomes[slotNumber - 1];
@@ -314,7 +311,7 @@ export function getPinPosition3D(pin) {
 
     default:
       console.warn('Unknown pin location:', pin.location);
-      return { x: 0, y: PIN_Y, z: 0 };
+      return { x: 0, y: BOARD_SURFACE_Y, z: 0 };
   }
 }
 
