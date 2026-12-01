@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { ServerGameEngine } from './ServerGameEngine.js';
-import { S2C, ROOM_STATES, TURN_PHASES, BOARD_CONFIG } from 'around-circle-shared';
+import { S2C, ROOM_STATES, TURN_PHASES, BOARD_CONFIG, DEFAULT_RULES, normalizeRules } from 'around-circle-shared';
 
 const RECONNECT_TIMEOUT = 60_000;  // 60 seconds
 const TURN_TIMEOUT = 30_000;       // 30 seconds for disconnected players
@@ -16,6 +16,7 @@ export class GameRoom {
     this.playerIdToSocket = new Map(); // playerId -> socketId
     this.hostSocketId = null;
     this.gameState = null;
+    this.rules = { ...DEFAULT_RULES }; // optional rules the host picks before the game
     this.reconnectTimers = new Map();
     this.turnTimer = null;
     this.turnTimerPlayer = null;
@@ -102,6 +103,7 @@ export class GameRoom {
 
       this._updateTurnTimer();
       this._scheduleAutoRoll();
+      this._broadcastRoomUpdate();
     } else {
       // In lobby, just remove the player
       this.players.delete(socket.id);
@@ -162,6 +164,22 @@ export class GameRoom {
     return true;
   }
 
+  // Host changes the optional rules while the room is still in the lobby
+  setRules(socket, rules) {
+    if (socket.id !== this.hostSocketId) {
+      socket.emit(S2C.ROOM_ERROR, { message: 'Only the host can change the rules' });
+      return;
+    }
+    if (this.state !== ROOM_STATES.LOBBY) {
+      socket.emit(S2C.ROOM_ERROR, { message: 'Rules can only change before the game starts' });
+      return;
+    }
+
+    this.rules = normalizeRules(rules);
+    this.lastActivity = Date.now();
+    this._broadcastRoomUpdate();
+  }
+
   // Start the game
   startGame(socket) {
     if (socket.id !== this.hostSocketId) {
@@ -188,7 +206,7 @@ export class GameRoom {
     });
 
     this.state = ROOM_STATES.PLAYING;
-    this.gameState = ServerGameEngine.createGame(seats);
+    this.gameState = ServerGameEngine.createGame(seats, this.rules);
     this.lastActivity = Date.now();
 
     // Broadcast game started with initial state
@@ -369,7 +387,8 @@ export class GameRoom {
       roomCode: this.code,
       roomState: this.state,
       players: playerList,
-      playerCount: this.playerCount
+      playerCount: this.playerCount,
+      rules: this.rules
     });
   }
 

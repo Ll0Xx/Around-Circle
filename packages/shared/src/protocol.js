@@ -11,6 +11,7 @@ export const C2S = {
   ROOM_CREATE: 'room:create',
   ROOM_JOIN: 'room:join',
   ROOM_LEAVE: 'room:leave',
+  ROOM_SET_RULES: 'room:setRules',
   GAME_START: 'game:start',
   GAME_ROLL_DICE: 'game:rollDice',
   GAME_SELECT_PIN: 'game:selectPin',

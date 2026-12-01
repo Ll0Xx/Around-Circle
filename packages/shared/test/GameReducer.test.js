@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialState, gameReducer, ACTIONS, TURN_PHASES, PIN_LOCATIONS } from '../src/index.js';
+import { createInitialState, gameReducer, rollDiceValues, ACTIONS, TURN_PHASES, PIN_LOCATIONS } from '../src/index.js';
 import { buildState, placePins, track, home, start, findPin } from './helpers.js';
 
 const roll = (state, values) => gameReducer(state, { type: ACTIONS.ROLL_DICE, payload: { values } });
@@ -339,5 +339,64 @@ describe('FORFEIT_PLAYER', () => {
   test('ignores unknown players', () => {
     const state = createInitialState([1, 4]);
     assert.equal(forfeit(state, 2), state);
+  });
+});
+
+describe('start help rule', () => {
+  const sixes = () => 0.99; // every random die is a 6
+  const withRule = (startHelp, players = 4) => createInitialState(players, { startHelp });
+
+  test('is off by default and rolls normally', () => {
+    const state = createInitialState(4);
+    assert.equal(state.config.rules.startHelp, 'off');
+    assert.deepEqual(rollDiceValues(state, sixes), [6, 6]);
+  });
+
+  test('unknown values fall back to off', () => {
+    assert.equal(withRule('always').config.rules.startHelp, 'off');
+  });
+
+  test('first roll: one die is a 1 on a player\'s first roll only', () => {
+    let state = withRule('firstRoll');
+    assert.deepEqual(rollDiceValues(state, sixes), [1, 6]);
+    state = roll(state, [3, 5]);
+    assert.equal(state.players[1].rollCount, 1);
+    assert.deepEqual(rollDiceValues(state, sixes), [6, 6]);
+  });
+
+  test('all in Start: helps while every pin is in Start, not once one is out or Home', () => {
+    const state = withRule('allInStart');
+    assert.deepEqual(rollDiceValues(state, sixes), [1, 6]);
+    assert.deepEqual(rollDiceValues(placePins(state, { 'p1-1': track(40) }), sixes), [6, 6]);
+    assert.deepEqual(rollDiceValues(placePins(state, { 'p1-1': home(6) }), sixes), [6, 6]);
+  });
+
+  test('the roll message says when the rule gave the 1', () => {
+    const state = gameReducer(withRule('allInStart'), { type: ACTIONS.ROLL_DICE });
+    assert.equal(state.dice.values[0], 1);
+    assert.match(state.ui.message, /easy start/);
+  });
+
+  test('playing again keeps the rules', () => {
+    const state = gameReducer(withRule('firstRoll', [1, 4]), { type: ACTIONS.RESET_GAME });
+    assert.equal(state.config.rules.startHelp, 'firstRoll');
+  });
+});
+
+describe('messages', () => {
+  test('name players by color', () => {
+    const state = gameReducer(createInitialState(4), { type: ACTIONS.NEXT_TURN });
+    assert.equal(state.ui.message, "Green's turn");
+  });
+
+  test('a knock-out names both colors', () => {
+    let state = buildState({ dice: [1, 4], pins: { 'p4-1': track(36) } });
+    state = execute(state, {
+      pinId: 'p1-1', playerId: 1, diceUsed: [1],
+      fromLocation: PIN_LOCATIONS.START, fromPosition: 1,
+      toLocation: PIN_LOCATIONS.TRACK, toPosition: 36,
+      capturedPin: findPin(state, 'p4-1')
+    });
+    assert.equal(state.ui.message, 'Blue knocked out a Red pin!');
   });
 });

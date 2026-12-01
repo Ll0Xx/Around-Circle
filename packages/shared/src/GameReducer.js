@@ -1,4 +1,6 @@
-import { TURN_PHASES, PIN_LOCATIONS, BOARD_CONFIG, PLAYER_COLORS, TURN_ORDER } from './constants.js';
+import {
+  TURN_PHASES, PIN_LOCATIONS, BOARD_CONFIG, PLAYER_COLORS, TURN_ORDER, START_HELP, DEFAULT_RULES, normalizeRules
+} from './constants.js';
 import { MoveValidator } from './MoveValidator.js';
 
 // Create initial pin state for a player
@@ -25,6 +27,7 @@ const createPlayer = (playerId) => ({
   colorCss: PLAYER_COLORS[playerId].css,
   pins: createPlayerPins(playerId),
   pinsHome: 0,
+  rollCount: 0,
   isActive: true
 });
 
@@ -32,7 +35,7 @@ const createPlayer = (playerId) => ({
 // Accepts either a player count (1..N ids are created) or an explicit array
 // of player ids - the server needs the latter to assign non-consecutive ids
 // (e.g. [1, 4] for a 2-player game seated diagonally on the board).
-export const createInitialState = (playerIdsOrCount = 4) => {
+export const createInitialState = (playerIdsOrCount = 4, rules = DEFAULT_RULES) => {
   const playerIds = Array.isArray(playerIdsOrCount)
     ? playerIdsOrCount
     : Array.from({ length: playerIdsOrCount }, (_, i) => i + 1);
@@ -47,7 +50,8 @@ export const createInitialState = (playerIdsOrCount = 4) => {
   return {
     config: {
       playerCount,
-      isDemo: false
+      isDemo: false,
+      rules: normalizeRules(rules)
     },
     turn: {
       currentPlayer: seatedInTurnOrder[0],
@@ -98,12 +102,25 @@ export const ACTIONS = {
   SYNC_STATE: 'SYNC_STATE'
 };
 
-// Roll two dice
-const rollDice = () => {
-  return [
-    Math.floor(Math.random() * 6) + 1,
-    Math.floor(Math.random() * 6) + 1
-  ];
+const colorOf = (playerId) => PLAYER_COLORS[playerId]?.name ?? `Player ${playerId}`;
+
+// Does the "start help" rule give the current player a 1 on this roll?
+export const startHelpApplies = (state) => {
+  const player = state.players[state.turn.currentPlayer];
+  switch (state.config.rules?.startHelp) {
+    case START_HELP.FIRST_ROLL:
+      return player.rollCount === 0;
+    case START_HELP.ALL_IN_START:
+      return player.pins.every(pin => pin.location === PIN_LOCATIONS.START);
+    default:
+      return false;
+  }
+};
+
+// Roll two dice for the current player; with start help the first die is a 1
+export const rollDiceValues = (state, random = Math.random) => {
+  const die = () => Math.floor(random() * 6) + 1;
+  return startHelpApplies(state) ? [1, die()] : [die(), die()];
 };
 
 // Check if dice are doubles
@@ -151,13 +168,15 @@ const withValidMoves = (state, moves) => ({
 export const gameReducer = (state, action) => {
   switch (action.type) {
     case ACTIONS.INIT_GAME: {
-      const { playerCount } = action.payload;
-      return createInitialState(playerCount);
+      const { playerCount, rules } = action.payload;
+      return createInitialState(playerCount, rules);
     }
 
     case ACTIONS.ROLL_DICE: {
       // Accept optional server-provided dice values
-      const values = action.payload?.values || rollDice();
+      const values = action.payload?.values || rollDiceValues(state);
+      const helped = startHelpApplies(state);
+      const { currentPlayer } = state.turn;
       const doubles = isDoubles(values);
       const isDoubleSixes = doubles && values[0] === 6;
 
@@ -177,6 +196,13 @@ export const gameReducer = (state, action) => {
           // Double 6s grant extra roll after moves
           grantExtraRoll: isDoubleSixes
         },
+        players: {
+          ...state.players,
+          [currentPlayer]: {
+            ...state.players[currentPlayer],
+            rollCount: (state.players[currentPlayer].rollCount ?? 0) + 1
+          }
+        },
         dice: {
           ...state.dice,
           values,              // Original roll [3, 3]
@@ -189,9 +215,10 @@ export const gameReducer = (state, action) => {
           ...state.ui,
           selectedPin: null,
           validMoves: [],
-          message: doubles
-            ? `Doubles! You get ${movesRemaining} moves of ${values[0]}`
-            : `Rolled ${values[0]} and ${values[1]}`
+          message: (doubles
+            ? `Doubles! ${movesRemaining} moves of ${values[0]}`
+            : `${colorOf(currentPlayer)} rolled ${values[0]} and ${values[1]}`)
+            + (helped ? ' (easy start: one die is a 1)' : '')
         }
       };
     }
@@ -325,10 +352,10 @@ export const gameReducer = (state, action) => {
           highlightedSpaces: [],
           animatingPin: pinId,
           message: capturedPin
-            ? `Captured ${capturedPin.id}!`
+            ? `${colorOf(playerId)} knocked out a ${colorOf(capturedPin.playerId)} pin!`
             : toLocation === PIN_LOCATIONS.HOME
-              ? 'Pin reached home!'
-              : `Moving to position ${toPosition}`
+              ? `${colorOf(playerId)} moved a pin into Home`
+              : `${colorOf(playerId)} is moving…`
         },
         result: isWinner ? {
           isGameOver: true,
@@ -352,7 +379,7 @@ export const gameReducer = (state, action) => {
           ui: {
             ...state.ui,
             animatingPin: null,
-            message: `Player ${state.result.winner} wins!`
+            message: `${colorOf(state.result.winner)} wins!`
           }
         };
       }
@@ -433,7 +460,7 @@ export const gameReducer = (state, action) => {
           selectedPin: null,
           validMoves: [],
           highlightedSpaces: [],
-          message: `Player ${nextPlayer}'s turn`
+          message: `${colorOf(nextPlayer)}'s turn`
         }
       };
     }
@@ -514,7 +541,7 @@ export const gameReducer = (state, action) => {
             selectedPin: null,
             validMoves: [],
             highlightedSpaces: [],
-            message: winner ? `Player ${winner} wins!` : 'Game over'
+            message: winner ? `${colorOf(winner)} wins!` : 'Game over'
           },
           result: {
             isGameOver: true,
@@ -531,9 +558,9 @@ export const gameReducer = (state, action) => {
     }
 
     case ACTIONS.RESET_GAME: {
-      // Same seats again unless told otherwise, so a 2-player game stays at seats 1 and 4
+      // Same seats and rules again unless told otherwise, so a 2-player game stays at seats 1 and 4
       const seats = action.payload?.playerCount || Object.keys(state.players).map(Number);
-      return createInitialState(seats);
+      return createInitialState(seats, state.config.rules);
     }
 
     case ACTIONS.SYNC_STATE: {

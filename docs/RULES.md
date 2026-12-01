@@ -103,7 +103,21 @@ Pins begin in a vertical line in slots 1 – 6 and must be "unlocked" to enter t
   between your pins, use exact rolls to shuffle the front pins forward and make room for
   the ones behind.
 
-## 7. Winning
+## 7. Optional rule: easy start
+
+Chosen before the game: by the host in an online room's waiting room, or in **Settings** for
+games against bots. Off by default.
+
+| Option | When it applies |
+|---|---|
+| Off | Never (standard rules) |
+| First roll of the game | Each player's very first roll |
+| While all your pins are in Start | Whenever none of your pins is on the track or in Home |
+
+When it applies, one die always shows **1** and the other is rolled as usual, so a pin can
+leave Start instead of waiting turn after turn for a 1.
+
+## 8. Winning
 
 - A player finishes once all 6 of their pins are in Home.
 - The first player to finish wins and the game ends.

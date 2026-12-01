@@ -178,6 +178,13 @@ describe('turns', () => {
 });
 
 describe('disconnects', () => {
+  test('the others see who lost connection', () => {
+    const { room, bySeat } = startedGame(2);
+    room.removePlayer(bySeat(4));
+    const { players } = lastEvent(bySeat(1), S2C.ROOM_UPDATED);
+    assert.equal(players.find(p => p.playerId === 4).connected, false);
+  });
+
   test('a player reconnects with their token and gets the game back', () => {
     const { room, bySeat, tokenOf } = startedGame(2);
     const host = bySeat(1);
@@ -269,5 +276,35 @@ describe('disconnects', () => {
     assert.equal(room.state, ROOM_STATES.FINISHED);
     assert.equal(lastEvent(bySeat(4), S2C.GAME_OVER).winner, 4);
     assert.equal(room.autoRollTimer, null);
+  });
+});
+
+describe('room rules', () => {
+  test('the host sets rules in the lobby and everyone sees them', () => {
+    const { room, sockets } = lobby(2);
+    room.setRules(sockets[0], { startHelp: 'firstRoll' });
+    assert.deepEqual(lastEvent(sockets[1], S2C.ROOM_UPDATED).rules, { startHelp: 'firstRoll' });
+  });
+
+  test('only the host may change them, only before the game, and bad values become the default', () => {
+    const { room, sockets } = lobby(2);
+    room.setRules(sockets[1], { startHelp: 'firstRoll' });
+    assert.equal(lastEvent(sockets[1], S2C.ROOM_ERROR).message, 'Only the host can change the rules');
+    room.setRules(sockets[0], { startHelp: 'cheat' });
+    assert.equal(room.rules.startHelp, 'off');
+
+    room.startGame(sockets[0]);
+    room.setRules(sockets[0], { startHelp: 'firstRoll' });
+    assert.equal(lastEvent(sockets[0], S2C.ROOM_ERROR).message, 'Rules can only change before the game starts');
+  });
+
+  test('the game plays with the rules: first rolls include a 1', () => {
+    const { room, sockets } = lobby(2);
+    room.setRules(sockets[0], { startHelp: 'firstRoll' });
+    room.startGame(sockets[0]);
+    assert.equal(room.gameState.config.rules.startHelp, 'firstRoll');
+
+    mock.timers.tick(AUTO_ROLL_DELAY);
+    assert.equal(lastEvent(sockets[0], S2C.GAME_DICE_ROLLED).values[0], 1);
   });
 });

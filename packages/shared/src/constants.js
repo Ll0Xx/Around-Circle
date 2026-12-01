@@ -70,3 +70,18 @@ export const TURN_ORDER = Object.keys(PLAYER_ENTRY_POINTS)
   .sort((a, b) =>
     stepsAlongTrack(PLAYER_ENTRY_POINTS[1], PLAYER_ENTRY_POINTS[a]) -
     stepsAlongTrack(PLAYER_ENTRY_POINTS[1], PLAYER_ENTRY_POINTS[b]));
+
+// Optional rules, chosen for each game (online by the room's host).
+// startHelp: when one die is a guaranteed 1, so a player isn't stuck in Start waiting for one
+export const START_HELP = {
+  OFF: 'off',
+  FIRST_ROLL: 'firstRoll',       // a player's first roll of the game
+  ALL_IN_START: 'allInStart'     // whenever all of a player's pins are in Start
+};
+
+export const DEFAULT_RULES = { startHelp: START_HELP.OFF };
+
+// Rules from an untrusted source (a client, saved settings): unknown values fall back to the defaults
+export const normalizeRules = (rules) => ({
+  startHelp: Object.values(START_HELP).includes(rules?.startHelp) ? rules.startHelp : DEFAULT_RULES.startHelp
+});

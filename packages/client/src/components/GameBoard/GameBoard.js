@@ -3,6 +3,7 @@ import { TURN_PHASES } from 'around-circle-shared';
 
 import { useGameState } from '../../context/GameContext';
 import { useGameController } from '../../context/GameControllerContext';
+import { useSettings } from '../../context/SettingsContext';
 import { useBoardScene, DEBUG_AVAILABLE } from './useBoardScene';
 import { usePinMeshes } from './usePinMeshes';
 import { useMoveHighlights } from './useMoveHighlights';
@@ -39,7 +40,8 @@ function GameBoard() {
 
   const { sceneRef, cameraRef, debugVisible } = useBoardScene(containerRef, controller.viewerId);
   const pinsRef = usePinMeshes(sceneRef, state, actions.endAnimation);
-  const highlightsRef = useMoveHighlights(sceneRef, state.ui.validMoves, state.ui.selectedPin);
+  const { settings } = useSettings();
+  const highlightsRef = useMoveHighlights(sceneRef, state.ui.validMoves, state.ui.selectedPin, settings.showMoveTargets);
 
   const handlePinClick = (pinId) => {
     const { turn, players, ui } = state;

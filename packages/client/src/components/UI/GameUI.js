@@ -2,6 +2,7 @@ import React from 'react';
 import { TURN_PHASES } from 'around-circle-shared';
 import { useGameState } from '../../context/GameContext';
 import { useGameController } from '../../context/GameControllerContext';
+import { useMultiplayer } from '../../context/MultiplayerContext';
 import DicePanel from './DicePanel';
 import PlayerPanel from './PlayerPanel';
 import TutorialButton from './Tutorial/TutorialButton';
@@ -82,13 +83,45 @@ const styles = {
     borderRadius: '10px',
     cursor: 'pointer',
     fontWeight: 'bold'
+  },
+  menuButton: {
+    background: 'rgba(255, 255, 255, 0.15)'
+  },
+  gameOverActions: {
+    display: 'flex',
+    justifyContent: 'center',
+    gap: '12px'
+  },
+  banners: {
+    position: 'absolute',
+    top: '20px',
+    left: '50%',
+    transform: 'translateX(-50%)',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '8px',
+    width: 'max-content',
+    maxWidth: 'calc(100% - 40px)'
+  },
+  banner: {
+    background: 'rgba(120, 30, 30, 0.9)',
+    color: 'white',
+    padding: '10px 16px',
+    borderRadius: '8px',
+    fontSize: '14px',
+    lineHeight: 1.4,
+    textAlign: 'center'
   }
 };
 
 function GameUI({ onLeaveGame }) {
   const { state, actions } = useGameState();
   const { isOnline, isBot } = useGameController();
+  const { players: roomPlayers } = useMultiplayer();
   const { turn, result, ui, players } = state;
+
+  // Online seats whose player lost connection (the server holds them open for a while)
+  const disconnected = isOnline ? roomPlayers.filter(p => !p.connected && players[p.playerId]) : [];
 
   const currentPlayer = players[turn.currentPlayer];
 
@@ -101,12 +134,19 @@ function GameUI({ onLeaveGame }) {
           <div style={{ ...styles.winnerText, color: winner.colorCss }}>
             {winner.color} Wins!
           </div>
-          <button
-            style={styles.playAgainButton}
-            onClick={() => (isOnline ? onLeaveGame() : actions.resetGame())}
-          >
-            {isOnline ? 'Back to Lobby' : 'Play Again'}
-          </button>
+          <div style={styles.gameOverActions}>
+            {!isOnline && (
+              <button style={styles.playAgainButton} onClick={() => actions.resetGame()}>
+                Play Again
+              </button>
+            )}
+            <button
+              style={{ ...styles.playAgainButton, ...(isOnline ? {} : styles.menuButton) }}
+              onClick={onLeaveGame}
+            >
+              {isOnline ? 'Back to Lobby' : 'Menu'}
+            </button>
+          </div>
         </div>
       </div>
     );
@@ -114,6 +154,18 @@ function GameUI({ onLeaveGame }) {
 
   return (
     <div style={styles.overlay}>
+      {disconnected.length > 0 && (
+        <div style={styles.banners} role="status">
+          {disconnected.map(p => (
+            <div key={p.playerId} style={styles.banner}>
+              <b style={{ color: players[p.playerId].colorCss }}>{players[p.playerId].color}</b> ({p.name}) lost
+              connection. Their turns are skipped after 30 s, and they leave the game if they
+              aren't back within a minute.
+            </div>
+          ))}
+        </div>
+      )}
+
       <div style={styles.topRow}>
         <div style={styles.topLeft}>
           <LeaveGameButton isOnline={isOnline} onLeave={onLeaveGame} />

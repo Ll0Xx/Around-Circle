@@ -83,6 +83,14 @@ io.on('connection', (socket) => {
     leaveCurrentRoom(socket, { forfeit: true });
   });
 
+  // Optional rules (host only, before the game starts)
+  socket.on(C2S.ROOM_SET_RULES, (rules) => {
+    const room = getRoomForSocket(socket);
+    if (room) {
+      room.setRules(socket, rules);
+    }
+  });
+
   // Start game
   socket.on(C2S.GAME_START, () => {
     const room = getRoomForSocket(socket);

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import socketManager from '../network/SocketManager';
-import { C2S, S2C, ROOM_STATES } from 'around-circle-shared';
+import { C2S, S2C, ROOM_STATES, DEFAULT_RULES } from 'around-circle-shared';
 
 const MultiplayerContext = createContext(null);
 
@@ -31,6 +31,7 @@ export const MultiplayerProvider = ({ children }) => {
   const [isHost, setIsHost] = useState(false);
   const [players, setPlayers] = useState([]);
   const [roomState, setRoomState] = useState(null); // LOBBY | PLAYING | FINISHED
+  const [rules, setRulesState] = useState(DEFAULT_RULES); // optional rules the host picked
   const [error, setError] = useState(null);
 
   // Game state from server
@@ -51,6 +52,7 @@ export const MultiplayerProvider = ({ children }) => {
     setIsHost(false);
     setPlayers([]);
     setRoomState(null);
+    setRulesState(DEFAULT_RULES);
     setServerGameState(null);
     setValidMoves([]);
     setGameOverData(null);
@@ -85,10 +87,11 @@ export const MultiplayerProvider = ({ children }) => {
     // Seat is gone (lobby left on disconnect, forfeited, or room closed)
     socket.on(S2C.ROOM_RECONNECT_FAILED, resetRoomState);
 
-    socket.on(S2C.ROOM_UPDATED, ({ roomCode: code, roomState: rs, players: pl }) => {
+    socket.on(S2C.ROOM_UPDATED, ({ roomCode: code, roomState: rs, players: pl, rules: roomRules }) => {
       setRoomCode(code);
       setRoomState(rs);
       setPlayers(pl);
+      if (roomRules) setRulesState(roomRules);
     });
 
     socket.on(S2C.ROOM_ERROR, ({ message }) => {
@@ -162,6 +165,11 @@ export const MultiplayerProvider = ({ children }) => {
     socketManager.emit(C2S.GAME_START);
   }, []);
 
+  // Host only, before the game starts; the server confirms with a room update
+  const setRules = useCallback((nextRules) => {
+    socketManager.emit(C2S.ROOM_SET_RULES, nextRules);
+  }, []);
+
   // Game actions
   const rollDice = useCallback(() => {
     socketManager.emit(C2S.GAME_ROLL_DICE);
@@ -191,6 +199,7 @@ export const MultiplayerProvider = ({ children }) => {
     isHost,
     players,
     roomState,
+    rules,
     error,
 
     // Game state from server
@@ -208,15 +217,16 @@ export const MultiplayerProvider = ({ children }) => {
     joinRoom,
     leaveRoom,
     startGame,
+    setRules,
 
     // Game actions
     rollDice,
     selectPin,
     executeMove,
   }), [
-    isConnected, roomCode, localPlayerId, isHost, players, roomState, error,
+    isConnected, roomCode, localPlayerId, isHost, players, roomState, rules, error,
     serverGameState, validMoves, lastMoveExecuted, diceRolled, gameOverData, noMovesData, disconnectedPlayer,
-    connectToServer, createRoom, joinRoom, leaveRoom, startGame,
+    connectToServer, createRoom, joinRoom, leaveRoom, startGame, setRules,
     rollDice, selectPin, executeMove
   ]);
 

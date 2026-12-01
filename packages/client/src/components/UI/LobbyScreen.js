@@ -84,7 +84,7 @@ const styles = {
 // Show the "waking up" notice only when connecting takes noticeably long
 const SLOW_CONNECT_MS = 1500;
 
-function LobbyScreen({ onStartLocal }) {
+function LobbyScreen({ onStartLocal, onOpenSettings }) {
   const { connect, isConnected, createRoom, joinRoom, error } = useMultiplayer();
   const [playerName, setPlayerName] = useState('');
   const [joinCode, setJoinCode] = useState('');
@@ -156,6 +156,13 @@ function LobbyScreen({ onStartLocal }) {
             <TutorialButton style={{ ...styles.button, ...styles.demoBtn }}>
               How to Play
             </TutorialButton>
+
+            <button
+              style={{ ...styles.button, ...styles.demoBtn }}
+              onClick={onOpenSettings}
+            >
+              Settings
+            </button>
           </>
         )}
 

@@ -107,7 +107,8 @@ export function animatePinMove(mesh, targetPos, duration = 500, onComplete) {
 }
 
 // Create highlight markers for valid move destinations
-export function createMoveHighlight(position, color = 0x00ff00) {
+// Hidden markers still take clicks, so moves work the same without them on screen.
+export function createMoveHighlight(position, { visible = true, color = 0x00ff00 } = {}) {
   // Create a glowing cylinder as highlight
   const geometry = new THREE.CylinderGeometry(0.12, 0.12, 0.02, 32);
 
@@ -115,7 +116,8 @@ export function createMoveHighlight(position, color = 0x00ff00) {
     color,
     transparent: true,
     opacity: 0.8,
-    side: THREE.DoubleSide
+    side: THREE.DoubleSide,
+    visible
   });
 
   const mesh = new THREE.Mesh(geometry, material);

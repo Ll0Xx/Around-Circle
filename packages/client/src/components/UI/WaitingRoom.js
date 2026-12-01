@@ -1,6 +1,7 @@
 import React from 'react';
 import { useMultiplayer } from '../../context/MultiplayerContext';
 import { PLAYER_COLORS } from 'around-circle-shared';
+import StartHelpSelect, { startHelpLabel } from './StartHelpSelect';
 
 const styles = {
   container: {
@@ -90,7 +91,7 @@ const styles = {
 };
 
 function WaitingRoom() {
-  const { roomCode, isHost, players, startGame, leaveRoom } = useMultiplayer();
+  const { roomCode, isHost, players, rules, setRules, startGame, leaveRoom } = useMultiplayer();
 
   const canStart = isHost && players.length >= 2;
 
@@ -125,6 +126,18 @@ function WaitingRoom() {
             </div>
           ))}
         </div>
+
+        {isHost ? (
+          <StartHelpSelect
+            id="room-start-help"
+            value={rules.startHelp}
+            onChange={(startHelp) => setRules({ ...rules, startHelp })}
+          />
+        ) : (
+          <div style={{ textAlign: 'center', color: '#aaa', fontSize: '14px' }}>
+            Easy start: {startHelpLabel(rules.startHelp)}
+          </div>
+        )}
 
         {isHost && (
           <button

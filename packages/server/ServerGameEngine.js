@@ -1,19 +1,16 @@
-import { createInitialState, gameReducer, ACTIONS, TURN_PHASES } from 'around-circle-shared';
+import { createInitialState, gameReducer, rollDiceValues, ACTIONS, TURN_PHASES } from 'around-circle-shared';
 
 export class ServerGameEngine {
   // Create fresh game state
-  static createGame(playerIdsOrCount) {
-    const state = createInitialState(playerIdsOrCount);
+  static createGame(playerIdsOrCount, rules) {
+    const state = createInitialState(playerIdsOrCount, rules);
     state.config.isDemo = false;
     return state;
   }
 
   // Roll dice server-side and apply to state
   static rollDice(state) {
-    const values = [
-      Math.floor(Math.random() * 6) + 1,
-      Math.floor(Math.random() * 6) + 1
-    ];
+    const values = rollDiceValues(state);
     const newState = gameReducer(state, {
       type: ACTIONS.ROLL_DICE,
       payload: { values }
