@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useEffect, useMemo } from 'react';
-import { TURN_PHASES } from 'around-circle-shared';
+import React, { createContext, useContext, useEffect, useMemo, useRef } from 'react';
+import { TURN_PHASES, chooseBotMove } from 'around-circle-shared';
 import { useGameState } from './GameContext';
 import { useMultiplayer } from './MultiplayerContext';
 
@@ -8,14 +8,21 @@ const NO_MOVES_DELAY = 2000;
 // Pause at the start of a turn before the dice roll themselves (local games; the server
 // rolls online games)
 const AUTO_ROLL_DELAY = 800;
+// Pause before a bot makes each move, so its turn can be followed
+const BOT_MOVE_DELAY = 700;
+
+const NO_BOTS = [];
 
 const GameControllerContext = createContext(null);
 
-// Local games run the turn flow in the browser
-function useLocalTurnFlow(enabled) {
+// Local games run the turn flow in the browser, bots included
+function useLocalTurnFlow(enabled, bots) {
   const { state, actions } = useGameState();
   const { phase, currentPlayer } = state.turn;
   const { validMoves } = state.ui;
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const isBotTurn = enabled && bots.includes(currentPlayer);
 
   useEffect(() => {
     if (!enabled) return;
@@ -32,6 +39,12 @@ function useLocalTurnFlow(enabled) {
       return () => clearTimeout(timer);
     }
   }, [enabled, phase, currentPlayer, validMoves, actions]);
+
+  useEffect(() => {
+    if (!isBotTurn || phase !== TURN_PHASES.SELECT_PIN || validMoves.length === 0) return;
+    const timer = setTimeout(() => actions.executeMove(chooseBotMove(stateRef.current)), BOT_MOVE_DELAY);
+    return () => clearTimeout(timer);
+  }, [isBotTurn, phase, validMoves, actions]);
 }
 
 // Online games mirror the server's state
@@ -49,23 +62,33 @@ function useServerSync(enabled) {
 }
 
 // Gives game components one API for local and online play.
-// mode: 'local' (hot-seat demo) | 'online' (server-driven)
-export function GameControllerProvider({ mode, children }) {
+// mode: 'local' (in the browser, against bots or hot-seat) | 'online' (server-driven)
+// bots: seats the computer plays in local games
+export function GameControllerProvider({ mode, bots = NO_BOTS, children }) {
   const isOnline = mode === 'online';
   const { state, actions } = useGameState();
   const multiplayer = useMultiplayer();
+  const localBots = isOnline ? NO_BOTS : bots;
 
-  useLocalTurnFlow(!isOnline);
+  useLocalTurnFlow(!isOnline, localBots);
   useServerSync(isOnline);
 
+  const { currentPlayer } = state.turn;
   const localPlayerId = isOnline ? multiplayer.localPlayerId : null;
-  const isMyTurn = !isOnline || localPlayerId === state.turn.currentPlayer;
+  const isMyTurn = isOnline ? localPlayerId === currentPlayer : !localBots.includes(currentPlayer);
   const { validMoves } = state.ui;
+
+  // The camera faces the board from this seat: your own online and against bots,
+  // whoever's turn it is when people share one screen
+  const humanSeat = Object.keys(state.players).map(Number).find(id => !localBots.includes(id));
+  const viewerId = isOnline ? localPlayerId : (localBots.length > 0 ? humanSeat : currentPlayer);
 
   const value = useMemo(() => ({
     isOnline,
     localPlayerId,
     isMyTurn,
+    viewerId,
+    isBot: (playerId) => localBots.includes(playerId),
 
     rollDice: () => (isOnline ? multiplayer.rollDice() : actions.rollDice()),
 
@@ -89,7 +112,7 @@ export function GameControllerProvider({ mode, children }) {
       );
       if (moveIndex !== -1) multiplayer.executeMove(moveIndex);
     }
-  }), [isOnline, localPlayerId, isMyTurn, validMoves, actions, multiplayer]);
+  }), [isOnline, localPlayerId, isMyTurn, viewerId, localBots, validMoves, actions, multiplayer]);
 
   return (
     <GameControllerContext.Provider value={value}>

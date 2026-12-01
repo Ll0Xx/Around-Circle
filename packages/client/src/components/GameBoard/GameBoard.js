@@ -37,9 +37,7 @@ function GameBoard() {
   const { state, actions } = useGameState();
   const controller = useGameController();
 
-  // Online: your own side. Local (one screen): whoever's turn it is
-  const viewerId = controller.isOnline ? controller.localPlayerId : state.turn.currentPlayer;
-  const { sceneRef, cameraRef, debugVisible } = useBoardScene(containerRef, viewerId);
+  const { sceneRef, cameraRef, debugVisible } = useBoardScene(containerRef, controller.viewerId);
   const pinsRef = usePinMeshes(sceneRef, state, actions.endAnimation);
   const highlightsRef = useMoveHighlights(sceneRef, state.ui.validMoves, state.ui.selectedPin);
 

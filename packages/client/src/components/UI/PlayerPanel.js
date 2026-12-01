@@ -32,6 +32,16 @@ const styles = {
     borderRadius: '50%',
     display: 'inline-block'
   },
+  botTag: {
+    marginLeft: '8px',
+    padding: '2px 6px',
+    fontSize: '11px',
+    letterSpacing: '1px',
+    verticalAlign: 'middle',
+    color: '#c9cce4',
+    background: 'rgba(255, 255, 255, 0.15)',
+    borderRadius: '4px'
+  },
   phaseText: {
     color: '#88ff88',
     fontSize: '12px',
@@ -40,7 +50,8 @@ const styles = {
   }
 };
 
-const getPhaseText = (phase) => {
+const getPhaseText = (phase, isBot) => {
+  if (isBot && phase === TURN_PHASES.SELECT_PIN) return 'Choosing a move...';
   switch (phase) {
     case TURN_PHASES.ROLL_DICE:
       return 'Rolling...';
@@ -57,7 +68,7 @@ const getPhaseText = (phase) => {
   }
 };
 
-function PlayerPanel({ player, phase, movesRemaining }) {
+function PlayerPanel({ player, phase, movesRemaining, isBot = false }) {
   const pinsHome = player.pins.filter(p => p.location === 'home').length;
   const pinsOnTrack = player.pins.filter(p => p.location === 'track').length;
   const pinsInStart = player.pins.filter(p => p.location === 'start').length;
@@ -66,6 +77,7 @@ function PlayerPanel({ player, phase, movesRemaining }) {
     <div style={styles.panel}>
       <div style={{ ...styles.playerName, color: player.colorCss }}>
         {player.color}'s Turn
+        {isBot && <span style={styles.botTag}>BOT</span>}
       </div>
 
       <div style={styles.turnInfo}>
@@ -87,7 +99,7 @@ function PlayerPanel({ player, phase, movesRemaining }) {
       </div>
 
       <div style={styles.phaseText}>
-        {getPhaseText(phase)}
+        {getPhaseText(phase, isBot)}
       </div>
     </div>
   );

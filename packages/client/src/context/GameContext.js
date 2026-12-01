@@ -6,6 +6,7 @@ const GameContext = createContext(null);
 
 // Action dispatchers - dispatch is stable, so these are created once
 const createActions = (dispatch) => ({
+  // A player count, or the seats to fill, e.g. [1, 4]
   initGame: (playerCount) => dispatch({ type: ACTIONS.INIT_GAME, payload: { playerCount } }),
   rollDice: () => dispatch({ type: ACTIONS.ROLL_DICE }),
   selectPin: (pinId) => dispatch({ type: ACTIONS.SELECT_PIN, payload: { pinId } }),

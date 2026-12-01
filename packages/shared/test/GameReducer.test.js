@@ -192,6 +192,13 @@ describe('END_ANIMATION', () => {
   });
 });
 
+describe('RESET_GAME', () => {
+  test('starts over with the same seats', () => {
+    const state = gameReducer(createInitialState([1, 4]), { type: ACTIONS.RESET_GAME });
+    assert.deepEqual(Object.keys(state.players).map(Number), [1, 4]);
+  });
+});
+
 describe('NEXT_TURN', () => {
   const nextFrom = (state, currentPlayer) =>
     gameReducer({ ...state, turn: { ...state.turn, currentPlayer } }, { type: ACTIONS.NEXT_TURN });

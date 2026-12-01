@@ -531,8 +531,9 @@ export const gameReducer = (state, action) => {
     }
 
     case ACTIONS.RESET_GAME: {
-      const playerCount = action.payload?.playerCount || state.config.playerCount;
-      return createInitialState(playerCount);
+      // Same seats again unless told otherwise, so a 2-player game stays at seats 1 and 4
+      const seats = action.payload?.playerCount || Object.keys(state.players).map(Number);
+      return createInitialState(seats);
     }
 
     case ACTIONS.SYNC_STATE: {

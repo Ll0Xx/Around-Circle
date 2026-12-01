@@ -84,11 +84,11 @@ const styles = {
 // Show the "waking up" notice only when connecting takes noticeably long
 const SLOW_CONNECT_MS = 1500;
 
-function LobbyScreen({ onStartDemo }) {
+function LobbyScreen({ onStartLocal }) {
   const { connect, isConnected, createRoom, joinRoom, error } = useMultiplayer();
   const [playerName, setPlayerName] = useState('');
   const [joinCode, setJoinCode] = useState('');
-  const [mode, setMode] = useState('menu'); // menu | join
+  const [mode, setMode] = useState('menu'); // menu | join | bots
   const [slowConnect, setSlowConnect] = useState(false);
 
   // Start connecting right away, so a sleeping server is already waking up when the player clicks
@@ -148,9 +148,9 @@ function LobbyScreen({ onStartDemo }) {
 
             <button
               style={{ ...styles.button, ...styles.demoBtn }}
-              onClick={onStartDemo}
+              onClick={() => setMode('bots')}
             >
-              Play Demo (Single Player)
+              Play vs Bots
             </button>
 
             <TutorialButton style={{ ...styles.button, ...styles.demoBtn }}>
@@ -185,11 +185,41 @@ function LobbyScreen({ onStartDemo }) {
           </>
         )}
 
+        {mode === 'bots' && (
+          <>
+            <div style={styles.status}>You play Blue and move first</div>
+
+            {[1, 2, 3].map(count => (
+              <button
+                key={count}
+                style={{ ...styles.button, ...styles.joinBtn }}
+                onClick={() => onStartLocal(count)}
+              >
+                {count === 1 ? '1 bot' : `${count} bots`}
+              </button>
+            ))}
+
+            <button
+              style={{ ...styles.button, ...styles.demoBtn }}
+              onClick={() => onStartLocal(0)}
+            >
+              No bots: 4 players on one screen
+            </button>
+
+            <button
+              style={{ ...styles.button, ...styles.demoBtn }}
+              onClick={() => setMode('menu')}
+            >
+              Back
+            </button>
+          </>
+        )}
+
         {error && <div style={styles.error}>{error}</div>}
         {slowConnect && !isConnected && (
           <div style={styles.status}>
             Connecting to the game server… it may take up to a minute to wake up.
-            The demo works offline.
+            Games against bots work offline.
           </div>
         )}
       </div>

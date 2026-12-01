@@ -14,11 +14,12 @@ npm workspaces monorepo:
 |---|---|
 | [`packages/shared`](packages/shared) | Rules engine used by both sides: board constants, `MoveValidator`, `gameReducer`, socket protocol |
 | [`packages/server`](packages/server) | Express + Socket.IO game server; the authority for online games (rooms, dice, moves, reconnects) |
-| [`packages/client`](packages/client) | React + Three.js client (Create React App): lobby, 3D board, local demo mode |
+| [`packages/client`](packages/client) | React + Three.js client (Create React App): lobby, 3D board, local games against bots |
 
 How a game runs:
 
-- **Local demo** — the client runs the shared reducer in the browser.
+- **Local** — the client runs the shared reducer in the browser; bots (`BotPlayer.js` in
+  `packages/shared`) play the other seats, or several people share one screen.
 - **Online** — the server runs the same reducer, rolls the dice at the start of each turn and
   validates every move; clients send intents (`game:executeMove`, `room:leave`) and mirror the
   state the server broadcasts.
@@ -34,7 +35,7 @@ npm run start:server   # game server on http://localhost:3001
 npm run start:client   # client on http://localhost:3000 (separate terminal)
 ```
 
-Open http://localhost:3000 and pick **Play Demo** for a local game, or create a room and share
+Open http://localhost:3000 and pick **Play vs Bots** for a local game, or create a room and share
 its code to play online. In development builds, press **D** on the board to show debug markers
 for every track, start and home position.
 

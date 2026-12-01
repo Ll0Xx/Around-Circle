@@ -8,10 +8,19 @@ import LobbyScreen from './components/UI/LobbyScreen';
 import WaitingRoom from './components/UI/WaitingRoom';
 import { ROOM_STATES } from 'around-circle-shared';
 
+// In games against bots you play Blue, who moves first
+const HUMAN_SEAT = 1;
+
+// Same seating as online rooms: two players sit diagonally
+const seatsFor = (playerCount) => (playerCount === 2
+  ? [1, 4]
+  : Array.from({ length: playerCount }, (_, i) => i + 1));
+
 // Inner component that handles screen routing
 function AppInner() {
   const [screen, setScreen] = useState('lobby'); // lobby | waiting | game
   const [isDemo, setIsDemo] = useState(false);
+  const [bots, setBots] = useState([]); // seats played by the computer in local games
   const multiplayer = useMultiplayer();
   const { actions } = useGameState();
 
@@ -37,9 +46,12 @@ function AppInner() {
     }
   }, [multiplayer.roomCode, isDemo, screen]);
 
-  const handleStartDemo = () => {
+  // botCount: 1-3 bots against you, or 0 for four people sharing one screen
+  const handleStartLocal = (botCount) => {
+    const seats = botCount > 0 ? seatsFor(botCount + 1) : seatsFor(4);
     setIsDemo(true);
-    actions.initGame(4);
+    setBots(botCount > 0 ? seats.filter(id => id !== HUMAN_SEAT) : []);
+    actions.initGame(seats);
     setScreen('game');
   };
 
@@ -51,7 +63,7 @@ function AppInner() {
   };
 
   if (screen === 'lobby') {
-    return <LobbyScreen onStartDemo={handleStartDemo} />;
+    return <LobbyScreen onStartLocal={handleStartLocal} />;
   }
 
   if (screen === 'waiting') {
@@ -60,7 +72,7 @@ function AppInner() {
 
   // Game screen
   return (
-    <GameControllerProvider mode={isDemo ? 'local' : 'online'}>
+    <GameControllerProvider mode={isDemo ? 'local' : 'online'} bots={bots}>
       <div style={{ position: 'relative', width: '100%', height: '100vh' }}>
         <GameBoard />
         <GameUI onLeaveGame={handleLeaveGame} />

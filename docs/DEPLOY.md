@@ -15,7 +15,7 @@ Both deploy automatically from GitHub on every push.
 
 - The Render server **sleeps after ~15 minutes without traffic**. The next visitor waits up to
   a minute while it wakes up; the lobby shows a "Connecting to the game server…" notice and
-  keeps retrying. The demo works without the server.
+  keeps retrying. Games against bots work without the server.
 - Rooms live in the server's memory. **A sleep, restart or redeploy ends all running games.**
 - Run exactly **one** server instance — rooms are not shared between instances.
 

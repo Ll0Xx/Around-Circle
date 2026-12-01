@@ -1,4 +1,5 @@
 import React from 'react';
+import { TURN_PHASES } from 'around-circle-shared';
 import { useGameState } from '../../context/GameContext';
 import { useGameController } from '../../context/GameControllerContext';
 import DicePanel from './DicePanel';
@@ -86,7 +87,7 @@ const styles = {
 
 function GameUI({ onLeaveGame }) {
   const { state, actions } = useGameState();
-  const { isOnline } = useGameController();
+  const { isOnline, isBot } = useGameController();
   const { turn, result, ui, players } = state;
 
   const currentPlayer = players[turn.currentPlayer];
@@ -120,6 +121,7 @@ function GameUI({ onLeaveGame }) {
             player={currentPlayer}
             phase={turn.phase}
             movesRemaining={turn.movesRemaining}
+            isBot={isBot(turn.currentPlayer)}
           />
         </div>
         <div style={styles.topRight}>
@@ -138,7 +140,9 @@ function GameUI({ onLeaveGame }) {
           fontSize: '16px',
           pointerEvents: 'auto'
         }}>
-          {ui.message}
+          {isBot(turn.currentPlayer) && turn.phase === TURN_PHASES.SELECT_PIN
+            ? `${currentPlayer.color} is choosing a move…`
+            : ui.message}
         </div>
       </div>
     </div>
