@@ -32,6 +32,17 @@ const styles = {
     color: '#333',
     boxShadow: '0 4px 8px rgba(0,0,0,0.3)'
   },
+  panelCompact: {
+    padding: '10px',
+    gap: '8px',
+    minWidth: 0
+  },
+  dieCompact: {
+    width: '44px',
+    height: '44px',
+    fontSize: '24px',
+    borderRadius: '8px'
+  },
   dieEmpty: {
     background: '#666',
     color: '#999'
@@ -70,9 +81,10 @@ const styles = {
 const SHOW_ROLL_BUTTON = false;
 
 // Dice face representations using dots
-const DiceFace = ({ value, used }) => {
+const DiceFace = ({ value, used, compact }) => {
   const dieStyle = {
     ...styles.die,
+    ...(compact ? styles.dieCompact : {}),
     ...(value === null ? styles.dieEmpty : {}),
     ...(used ? styles.dieUsed : {})
   };
@@ -84,7 +96,8 @@ const DiceFace = ({ value, used }) => {
   );
 };
 
-function DicePanel() {
+// compact: smaller version for narrow screens
+function DicePanel({ compact = false }) {
   const { state } = useGameState();
   const { isMyTurn, rollDice } = useGameController();
   const { dice, turn } = state;
@@ -105,6 +118,8 @@ function DicePanel() {
     if (canRoll) rollDice();
   };
 
+  const infoStyle = { ...styles.info, ...(compact ? { fontSize: '12px' } : {}) };
+
   const buttonStyle = {
     ...styles.rollButton,
     ...(canRoll ? {} : styles.rollButtonDisabled),
@@ -112,15 +127,17 @@ function DicePanel() {
   };
 
   return (
-    <div style={styles.panel}>
-      <div style={styles.diceContainer}>
+    <div style={{ ...styles.panel, ...(compact ? styles.panelCompact : {}) }}>
+      <div style={{ ...styles.diceContainer, ...(compact ? { gap: '8px' } : {}) }}>
         <DiceFace
           value={dice.values[0]}
           used={isDieFullyUsed(0)}
+          compact={compact}
         />
         <DiceFace
           value={dice.values[1]}
           used={isDieFullyUsed(1)}
+          compact={compact}
         />
       </div>
 
@@ -135,18 +152,18 @@ function DicePanel() {
       </button>}
 
       {!SHOW_ROLL_BUTTON && turn.phase === TURN_PHASES.ROLL_DICE && (
-        <div style={styles.info}>Rolling...</div>
+        <div style={infoStyle}>Rolling...</div>
       )}
 
       {turn.movesRemaining > 0 && (
-        <div style={styles.info}>
-          Moves remaining: {turn.movesRemaining}
+        <div style={infoStyle}>
+          {compact ? 'Moves left' : 'Moves remaining'}: {turn.movesRemaining}
         </div>
       )}
 
       {turn.hasRolledDoubles && (
-        <div style={{ ...styles.info, color: '#ffcc00' }}>
-          Doubles! (4 moves of {dice.values[0]})
+        <div style={{ ...infoStyle, color: '#ffcc00' }}>
+          {compact ? 'Doubles!' : `Doubles! (4 moves of ${dice.values[0]})`}
         </div>
       )}
     </div>

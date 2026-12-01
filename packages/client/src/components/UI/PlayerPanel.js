@@ -9,10 +9,18 @@ const styles = {
     pointerEvents: 'auto',
     minWidth: '180px'
   },
+  panelCompact: {
+    padding: '10px 12px',
+    minWidth: 0
+  },
   playerName: {
     fontSize: '20px',
     fontWeight: 'bold',
     marginBottom: '8px'
+  },
+  playerNameCompact: {
+    fontSize: '16px',
+    marginBottom: '4px'
   },
   turnInfo: {
     color: '#aaa',
@@ -68,14 +76,15 @@ const getPhaseText = (phase, isBot) => {
   }
 };
 
-function PlayerPanel({ player, phase, movesRemaining, isBot = false }) {
+// compact: smaller version for narrow screens
+function PlayerPanel({ player, phase, movesRemaining, isBot = false, compact = false }) {
   const pinsHome = player.pins.filter(p => p.location === 'home').length;
   const pinsOnTrack = player.pins.filter(p => p.location === 'track').length;
   const pinsInStart = player.pins.filter(p => p.location === 'start').length;
 
   return (
-    <div style={styles.panel}>
-      <div style={{ ...styles.playerName, color: player.colorCss }}>
+    <div style={{ ...styles.panel, ...(compact ? styles.panelCompact : {}) }}>
+      <div style={{ ...styles.playerName, ...(compact ? styles.playerNameCompact : {}), color: player.colorCss }}>
         {player.color}'s Turn
         {isBot && <span style={styles.botTag}>BOT</span>}
       </div>

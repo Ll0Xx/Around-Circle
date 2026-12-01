@@ -20,6 +20,8 @@ export const DEBUG_AVAILABLE = process.env.NODE_ENV === 'development';
 // Base camera distance relative to the board size, and how far the player may zoom from it
 const VIEW_DISTANCE = 1.35;
 const ZOOM_RANGE = [0.45, 1.6];
+// Share of the screen (from the center to each edge) the whole board must fit in
+const FIT_MARGIN = 0.94;
 
 // Which board edge a player sits at: each start area lies along the edge of its own arm,
 // so the dominant axis of the start slots' center points to that edge
@@ -35,6 +37,31 @@ const baseCameraPosition = (playerId, distance) => {
   const [ox, oz] = playerId ? playerSide(playerId) : [Math.SQRT1_2, Math.SQRT1_2];
   const ground = distance * Math.SQRT1_2;
   return new THREE.Vector3(ox * ground, ground, oz * ground);
+};
+
+// Camera distance, never closer than `minimum`, at which the whole board fits on screen when
+// seen from a player's side. Narrow (portrait) screens need the camera further back.
+const fitDistance = (camera, boardBox, minimum) => {
+  const corners = [];
+  for (const x of [boardBox.min.x, boardBox.max.x]) {
+    for (const y of [boardBox.min.y, boardBox.max.y]) {
+      for (const z of [boardBox.min.z, boardBox.max.z]) corners.push(new THREE.Vector3(x, y, z));
+    }
+  }
+  const probe = camera.clone();
+  const fits = () => corners.every(corner => {
+    const p = corner.clone().project(probe);
+    return Math.abs(p.x) <= FIT_MARGIN && Math.abs(p.y) <= FIT_MARGIN;
+  });
+
+  let distance = minimum;
+  for (let i = 0; i < 60; i++, distance *= 1.04) {
+    probe.position.copy(baseCameraPosition(1, distance)); // the board is square: any side will do
+    probe.lookAt(0, 0, 0);
+    probe.updateMatrixWorld();
+    if (fits()) break;
+  }
+  return distance;
 };
 
 const loadTexture = () => new Promise((resolve) => {
@@ -62,6 +89,7 @@ export function useBoardScene(containerRef, viewerPlayerId) {
   const cameraRef = useRef(null);
   const rigRef = useRef(null);
   const viewDistanceRef = useRef(null); // known once the model has loaded
+  const frameBoardRef = useRef(null);   // sets the view distance for the current screen shape
   const [debugVisible, setDebugVisible] = useState(false);
 
   const viewerRef = useRef(viewerPlayerId);
@@ -144,11 +172,16 @@ export function useBoardScene(containerRef, viewerPlayerId) {
 
         scene.add(model);
 
-        const distance = maxDim * scale * VIEW_DISTANCE * Math.SQRT2;
-        viewDistanceRef.current = distance;
-        controls.minDistance = distance * ZOOM_RANGE[0];
-        controls.maxDistance = distance * ZOOM_RANGE[1];
-        rig.setBase(baseCameraPosition(viewerRef.current, distance), { animate: false });
+        const boardBox = new THREE.Box3().setFromObject(model);
+        const baseDistance = maxDim * scale * VIEW_DISTANCE * Math.SQRT2;
+        frameBoardRef.current = () => {
+          const distance = fitDistance(camera, boardBox, baseDistance);
+          viewDistanceRef.current = distance;
+          controls.minDistance = distance * ZOOM_RANGE[0];
+          controls.maxDistance = distance * ZOOM_RANGE[1];
+          rig.setBase(baseCameraPosition(viewerRef.current, distance), { animate: false });
+        };
+        frameBoardRef.current();
 
         if (DEBUG_AVAILABLE) {
           const debugGroup = initDebugVisualization(scene);
@@ -173,6 +206,7 @@ export function useBoardScene(containerRef, viewerPlayerId) {
       camera.aspect = container.clientWidth / container.clientHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(container.clientWidth, container.clientHeight);
+      frameBoardRef.current?.(); // e.g. a phone turned between portrait and landscape
     };
     window.addEventListener('resize', handleResize);
 
@@ -202,6 +236,7 @@ export function useBoardScene(containerRef, viewerPlayerId) {
       cameraRef.current = null;
       rigRef.current = null;
       viewDistanceRef.current = null;
+      frameBoardRef.current = null;
     };
   }, [containerRef]);
 

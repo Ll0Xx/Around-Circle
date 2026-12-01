@@ -7,6 +7,7 @@ import DicePanel from './DicePanel';
 import PlayerPanel from './PlayerPanel';
 import TutorialButton from './Tutorial/TutorialButton';
 import LeaveGameButton from './LeaveGameButton';
+import { useNarrowScreen } from './useNarrowScreen';
 
 const styles = {
   overlay: {
@@ -31,6 +32,11 @@ const styles = {
     flexDirection: 'column',
     gap: '10px'
   },
+  buttonRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '8px'
+  },
   topRight: {
     display: 'flex',
     alignItems: 'flex-start',
@@ -42,6 +48,17 @@ const styles = {
     justifyContent: 'center',
     alignItems: 'flex-end',
     gap: '20px'
+  },
+  bottomMessage: {
+    background: 'rgba(0, 0, 0, 0.7)',
+    color: 'white',
+    padding: '10px 20px',
+    borderRadius: '8px',
+    fontSize: '16px',
+    textAlign: 'center',
+    maxWidth: '100%',
+    boxSizing: 'border-box',
+    pointerEvents: 'auto'
   },
   message: {
     position: 'absolute',
@@ -103,6 +120,16 @@ const styles = {
     width: 'max-content',
     maxWidth: 'calc(100% - 40px)'
   },
+  bannersNarrow: {
+    top: 'auto',
+    bottom: '64px'
+  },
+  gameOverModalNarrow: {
+    padding: '28px 24px',
+    width: 'max-content',
+    maxWidth: 'calc(100% - 32px)',
+    boxSizing: 'border-box'
+  },
   banner: {
     background: 'rgba(120, 30, 30, 0.9)',
     color: 'white',
@@ -118,6 +145,7 @@ function GameUI({ onLeaveGame }) {
   const { state, actions } = useGameState();
   const { isOnline, isBot } = useGameController();
   const { players: roomPlayers } = useMultiplayer();
+  const narrow = useNarrowScreen();
   const { turn, result, ui, players } = state;
 
   // Online seats whose player lost connection (the server holds them open for a while)
@@ -125,12 +153,15 @@ function GameUI({ onLeaveGame }) {
 
   const currentPlayer = players[turn.currentPlayer];
 
+  // Opens by itself on the first local game; online it would cover the board mid-turn
+  const tutorialButton = <TutorialButton openFirstTime={!isOnline} />;
+
   // Show game over modal
   if (result.isGameOver) {
     const winner = players[result.winner];
     return (
       <div style={styles.overlay}>
-        <div style={styles.gameOverModal}>
+        <div style={{ ...styles.gameOverModal, ...(narrow ? styles.gameOverModalNarrow : {}) }}>
           <div style={{ ...styles.winnerText, color: winner.colorCss }}>
             {winner.color} Wins!
           </div>
@@ -153,9 +184,9 @@ function GameUI({ onLeaveGame }) {
   }
 
   return (
-    <div style={styles.overlay}>
+    <div style={{ ...styles.overlay, ...(narrow ? { padding: '12px' } : {}) }}>
       {disconnected.length > 0 && (
-        <div style={styles.banners} role="status">
+        <div style={{ ...styles.banners, ...(narrow ? styles.bannersNarrow : {}) }} role="status">
           {disconnected.map(p => (
             <div key={p.playerId} style={styles.banner}>
               <b style={{ color: players[p.playerId].colorCss }}>{players[p.playerId].color}</b> ({p.name}) lost
@@ -166,32 +197,33 @@ function GameUI({ onLeaveGame }) {
         </div>
       )}
 
-      <div style={styles.topRow}>
+      {/* Narrow screens keep the "?" next to Menu, so the panels below fit side by side */}
+      <div style={{ ...styles.topRow, ...(narrow ? { gap: '8px' } : {}) }}>
         <div style={styles.topLeft}>
-          <LeaveGameButton isOnline={isOnline} onLeave={onLeaveGame} />
+          {narrow ? (
+            <div style={styles.buttonRow}>
+              <LeaveGameButton isOnline={isOnline} onLeave={onLeaveGame} />
+              {tutorialButton}
+            </div>
+          ) : (
+            <LeaveGameButton isOnline={isOnline} onLeave={onLeaveGame} />
+          )}
           <PlayerPanel
             player={currentPlayer}
             phase={turn.phase}
             movesRemaining={turn.movesRemaining}
             isBot={isBot(turn.currentPlayer)}
+            compact={narrow}
           />
         </div>
         <div style={styles.topRight}>
-          {/* Opens by itself on the first demo game; online it would cover the board mid-turn */}
-          <TutorialButton openFirstTime={!isOnline} />
-          <DicePanel />
+          {!narrow && tutorialButton}
+          <DicePanel compact={narrow} />
         </div>
       </div>
 
       <div style={styles.bottomRow}>
-        <div style={{
-          background: 'rgba(0, 0, 0, 0.7)',
-          color: 'white',
-          padding: '10px 20px',
-          borderRadius: '8px',
-          fontSize: '16px',
-          pointerEvents: 'auto'
-        }}>
+        <div style={{ ...styles.bottomMessage, ...(narrow ? { fontSize: '14px', padding: '8px 14px' } : {}) }}>
           {isBot(turn.currentPlayer) && turn.phase === TURN_PHASES.SELECT_PIN
             ? `${currentPlayer.color} is choosing a move…`
             : ui.message}

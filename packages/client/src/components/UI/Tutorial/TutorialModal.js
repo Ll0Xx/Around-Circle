@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { TUTORIAL_STEPS } from './tutorialSteps';
+import { useShortScreen } from '../useNarrowScreen';
 
 const styles = {
   backdrop: {
@@ -58,6 +59,25 @@ const styles = {
     maxWidth: '100%',
     maxHeight: '300px',
     objectFit: 'contain'
+  },
+  // Short, wide screens (phones in landscape): picture beside the text, so the buttons stay in view
+  modalShort: {
+    width: '720px'
+  },
+  columns: {
+    display: 'flex',
+    alignItems: 'center'
+  },
+  figureShort: {
+    flex: '0 0 42%',
+    paddingBottom: '18px'
+  },
+  imageShort: {
+    maxHeight: 'calc(100vh - 110px)'
+  },
+  textColumn: {
+    flex: 1,
+    minWidth: 0
   },
   body: {
     padding: '16px 22px 4px',
@@ -124,6 +144,7 @@ function TutorialModal({ onClose }) {
   const nextRef = useRef(null);
   const isLast = step === TUTORIAL_STEPS.length - 1;
   const { title, text, images } = TUTORIAL_STEPS[step];
+  const short = useShortScreen();
 
   useEffect(() => {
     nextRef.current?.focus();
@@ -144,49 +165,58 @@ function TutorialModal({ onClose }) {
       onClick={(event) => event.target === event.currentTarget && onClose()}
       onKeyDown={handleKeyDown}
     >
-      <div style={styles.modal} role="dialog" aria-modal="true" aria-labelledby="tutorial-title">
+      <div
+        style={{ ...styles.modal, ...(short ? styles.modalShort : {}) }}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="tutorial-title"
+      >
         <div style={styles.top}>
           <span style={styles.count}>How to play · {step + 1} / {TUTORIAL_STEPS.length}</span>
           <button style={styles.close} onClick={onClose} aria-label="Close tutorial">×</button>
         </div>
 
-        <div style={styles.figure}>
-          {images.map(({ src, alt }) => (
-            <img
-              key={src}
-              src={src}
-              alt={alt}
-              style={{ ...styles.image, width: `${100 / images.length}%` }}
-            />
-          ))}
-        </div>
-
-        <div style={styles.body}>
-          <h2 id="tutorial-title" style={styles.title}>{title}</h2>
-          <p style={styles.text}>{text}</p>
-        </div>
-
-        <div style={styles.footer}>
-          <div style={styles.dots} aria-hidden="true">
-            {TUTORIAL_STEPS.map(({ id }, index) => (
-              <span key={id} style={{ ...styles.dot, ...(index === step ? styles.dotActive : {}) }} />
+        <div style={short ? styles.columns : undefined}>
+          <div style={{ ...styles.figure, ...(short ? styles.figureShort : {}) }}>
+            {images.map(({ src, alt }) => (
+              <img
+                key={src}
+                src={src}
+                alt={alt}
+                style={{ ...styles.image, ...(short ? styles.imageShort : {}), width: `${100 / images.length}%` }}
+              />
             ))}
           </div>
-          <div style={styles.actions}>
-            <button
-              style={{ ...styles.button, ...styles.backButton, opacity: step === 0 ? 0.35 : 1 }}
-              onClick={() => goTo(step - 1)}
-              disabled={step === 0}
-            >
-              Back
-            </button>
-            <button
-              ref={nextRef}
-              style={{ ...styles.button, ...styles.nextButton }}
-              onClick={() => (isLast ? onClose() : goTo(step + 1))}
-            >
-              {isLast ? 'Got it' : 'Next'}
-            </button>
+
+          <div style={short ? styles.textColumn : undefined}>
+            <div style={styles.body}>
+              <h2 id="tutorial-title" style={styles.title}>{title}</h2>
+              <p style={styles.text}>{text}</p>
+            </div>
+
+            <div style={styles.footer}>
+              <div style={styles.dots} aria-hidden="true">
+                {TUTORIAL_STEPS.map(({ id }, index) => (
+                  <span key={id} style={{ ...styles.dot, ...(index === step ? styles.dotActive : {}) }} />
+                ))}
+              </div>
+              <div style={styles.actions}>
+                <button
+                  style={{ ...styles.button, ...styles.backButton, opacity: step === 0 ? 0.35 : 1 }}
+                  onClick={() => goTo(step - 1)}
+                  disabled={step === 0}
+                >
+                  Back
+                </button>
+                <button
+                  ref={nextRef}
+                  style={{ ...styles.button, ...styles.nextButton }}
+                  onClick={() => (isLast ? onClose() : goTo(step + 1))}
+                >
+                  {isLast ? 'Got it' : 'Next'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

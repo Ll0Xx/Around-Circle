@@ -81,7 +81,8 @@ function AppInner() {
   // Game screen
   return (
     <GameControllerProvider mode={isDemo ? 'local' : 'online'} bots={bots}>
-      <div style={{ position: 'relative', width: '100%', height: '100vh' }}>
+      {/* 100% rather than 100vh: on phones 100vh also counts the space behind the browser's bars */}
+      <div style={{ position: 'relative', width: '100%', height: '100%' }}>
         <GameBoard />
         <GameUI onLeaveGame={handleLeaveGame} />
       </div>
