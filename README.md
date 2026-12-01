@@ -19,8 +19,9 @@ npm workspaces monorepo:
 How a game runs:
 
 - **Local demo** — the client runs the shared reducer in the browser.
-- **Online** — the server runs the same reducer, rolls the dice and validates every move; clients
-  send intents (`game:rollDice`, `game:executeMove`) and mirror the state the server broadcasts.
+- **Online** — the server runs the same reducer, rolls the dice at the start of each turn and
+  validates every move; clients send intents (`game:executeMove`, `room:leave`) and mirror the
+  state the server broadcasts.
   Event names are in [`packages/shared/src/protocol.js`](packages/shared/src/protocol.js).
 
 ## Getting started

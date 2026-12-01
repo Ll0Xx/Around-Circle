@@ -5,13 +5,16 @@ import { useMultiplayer } from './MultiplayerContext';
 
 // How long an unusable roll stays on screen before the turn passes (local games)
 const NO_MOVES_DELAY = 2000;
+// Pause at the start of a turn before the dice roll themselves (local games; the server
+// rolls online games)
+const AUTO_ROLL_DELAY = 800;
 
 const GameControllerContext = createContext(null);
 
 // Local games run the turn flow in the browser
 function useLocalTurnFlow(enabled) {
   const { state, actions } = useGameState();
-  const { phase } = state.turn;
+  const { phase, currentPlayer } = state.turn;
   const { validMoves } = state.ui;
 
   useEffect(() => {
@@ -24,8 +27,11 @@ function useLocalTurnFlow(enabled) {
     } else if (phase === TURN_PHASES.NO_MOVES) {
       const timer = setTimeout(actions.passTurn, NO_MOVES_DELAY);
       return () => clearTimeout(timer);
+    } else if (phase === TURN_PHASES.ROLL_DICE) {
+      const timer = setTimeout(actions.rollDice, AUTO_ROLL_DELAY);
+      return () => clearTimeout(timer);
     }
-  }, [enabled, phase, validMoves, actions]);
+  }, [enabled, phase, currentPlayer, validMoves, actions]);
 }
 
 // Online games mirror the server's state

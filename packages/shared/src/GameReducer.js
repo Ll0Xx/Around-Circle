@@ -71,7 +71,7 @@ export const createInitialState = (playerIdsOrCount = 4) => {
       validMoves: [],
       highlightedSpaces: [],
       animatingPin: null,
-      message: 'Roll the dice to start!'
+      message: 'Rolling the dice…'
     },
     result: {
       isGameOver: false,
@@ -385,7 +385,7 @@ export const gameReducer = (state, action) => {
           ui: {
             ...state.ui,
             animatingPin: null,
-            message: 'Double 6s! Roll again!'
+            message: 'Double 6s! Rolling again…'
           }
         };
       }
@@ -433,7 +433,7 @@ export const gameReducer = (state, action) => {
           selectedPin: null,
           validMoves: [],
           highlightedSpaces: [],
-          message: `Player ${nextPlayer}'s turn - Roll the dice!`
+          message: `Player ${nextPlayer}'s turn`
         }
       };
     }
@@ -477,7 +477,7 @@ export const gameReducer = (state, action) => {
       return {
         ...state,
         turn: { ...state.turn, phase: TURN_PHASES.ROLL_DICE, grantExtraRoll: false },
-        ui: { ...state.ui, message: 'Double 6s! Roll again!' }
+        ui: { ...state.ui, message: 'Double 6s! Rolling again…' }
       };
     }
 

@@ -80,7 +80,7 @@ io.on('connection', (socket) => {
 
   // Leave room
   socket.on(C2S.ROOM_LEAVE, () => {
-    leaveCurrentRoom(socket);
+    leaveCurrentRoom(socket, { forfeit: true });
   });
 
   // Start game
@@ -139,14 +139,14 @@ function getRoomForSocket(socket) {
   return room;
 }
 
-// Helper: leave current room
-function leaveCurrentRoom(socket) {
+// Helper: leave current room. forfeit gives up a seat in a running game instead of holding it for a reconnect.
+function leaveCurrentRoom(socket, { forfeit = false } = {}) {
   const code = socketToRoom.get(socket.id);
   if (!code) return;
 
   const room = rooms.get(code);
   if (room) {
-    room.removePlayer(socket);
+    room.removePlayer(socket, { forfeit });
 
     // Clean up empty lobby rooms
     if (room.isEmpty && room.state === ROOM_STATES.LOBBY) {

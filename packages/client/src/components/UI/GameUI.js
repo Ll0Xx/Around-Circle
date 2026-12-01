@@ -3,6 +3,8 @@ import { useGameState } from '../../context/GameContext';
 import { useGameController } from '../../context/GameControllerContext';
 import DicePanel from './DicePanel';
 import PlayerPanel from './PlayerPanel';
+import TutorialButton from './Tutorial/TutorialButton';
+import LeaveGameButton from './LeaveGameButton';
 
 const styles = {
   overlay: {
@@ -21,6 +23,16 @@ const styles = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'flex-start'
+  },
+  topLeft: {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '10px'
+  },
+  topRight: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '12px'
   },
   bottomRow: {
     marginTop: 'auto',
@@ -102,12 +114,19 @@ function GameUI({ onLeaveGame }) {
   return (
     <div style={styles.overlay}>
       <div style={styles.topRow}>
-        <PlayerPanel
-          player={currentPlayer}
-          phase={turn.phase}
-          movesRemaining={turn.movesRemaining}
-        />
-        <DicePanel />
+        <div style={styles.topLeft}>
+          <LeaveGameButton isOnline={isOnline} onLeave={onLeaveGame} />
+          <PlayerPanel
+            player={currentPlayer}
+            phase={turn.phase}
+            movesRemaining={turn.movesRemaining}
+          />
+        </div>
+        <div style={styles.topRight}>
+          {/* Opens by itself on the first demo game; online it would cover the board mid-turn */}
+          <TutorialButton openFirstTime={!isOnline} />
+          <DicePanel />
+        </div>
       </div>
 
       <div style={styles.bottomRow}>

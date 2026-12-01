@@ -43,7 +43,7 @@ const styles = {
 const getPhaseText = (phase) => {
   switch (phase) {
     case TURN_PHASES.ROLL_DICE:
-      return 'Roll the dice';
+      return 'Rolling...';
     case TURN_PHASES.SELECT_PIN:
       return 'Select a pin to move';
     case TURN_PHASES.NO_MOVES:

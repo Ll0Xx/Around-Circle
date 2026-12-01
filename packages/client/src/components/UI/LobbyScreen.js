@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useMultiplayer } from '../../context/MultiplayerContext';
+import TutorialButton from './Tutorial/TutorialButton';
 
 const styles = {
   container: {
@@ -151,6 +152,10 @@ function LobbyScreen({ onStartDemo }) {
             >
               Play Demo (Single Player)
             </button>
+
+            <TutorialButton style={{ ...styles.button, ...styles.demoBtn }}>
+              How to Play
+            </TutorialButton>
           </>
         )}
 

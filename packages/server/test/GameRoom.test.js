@@ -6,19 +6,21 @@ import { makeSocket, eventsOf, lastEvent, lobby, startedGame, seededRandom } fro
 const TURN_TIMEOUT = 30_000;
 const RECONNECT_TIMEOUT = 60_000;
 const NO_MOVES_DELAY = 1_500;
+const AUTO_ROLL_DELAY = 800;
 
 beforeEach(() => mock.timers.enable({ apis: ['setTimeout'] }));
 afterEach(() => mock.timers.reset());
 
-// Play one action for whoever's turn it is: roll, or pick a move (pickMove chooses the index)
+// Advance one step for whoever's turn it is: wait for the automatic roll or for an unusable
+// roll to pass, or pick a move (pickMove chooses the index)
 const playStep = (room, bySeat, pickMove = () => 0) => {
   const { phase, currentPlayer } = room.gameState.turn;
-  const socket = bySeat(currentPlayer);
   if (phase === TURN_PHASES.ROLL_DICE) {
-    room.handleRollDice(socket);
+    mock.timers.tick(AUTO_ROLL_DELAY);
+  } else if (phase === TURN_PHASES.NO_MOVES) {
     mock.timers.tick(NO_MOVES_DELAY);
   } else if (phase === TURN_PHASES.SELECT_PIN) {
-    room.handleExecuteMove(socket, pickMove(room.gameState.ui.validMoves));
+    room.handleExecuteMove(bySeat(currentPlayer), pickMove(room.gameState.ui.validMoves));
   } else {
     throw new Error(`stuck in phase ${phase}`);
   }
@@ -102,6 +104,22 @@ describe('starting a game', () => {
 });
 
 describe('turns', () => {
+  test('dice roll by themselves shortly after a turn starts', () => {
+    const { room, bySeat } = startedGame(2);
+    mock.timers.tick(AUTO_ROLL_DELAY - 1);
+    assert.equal(room.gameState.turn.phase, TURN_PHASES.ROLL_DICE);
+    mock.timers.tick(1);
+    assert.notEqual(room.gameState.turn.phase, TURN_PHASES.ROLL_DICE);
+    assert.equal(eventsOf(bySeat(4), S2C.GAME_DICE_ROLLED).length, 1, 'everyone sees the roll');
+  });
+
+  test('a roll request rolls at once, and the automatic roll then does not roll again', () => {
+    const { room, bySeat } = startedGame(2);
+    room.handleRollDice(bySeat(1));
+    mock.timers.tick(AUTO_ROLL_DELAY);
+    assert.equal(eventsOf(bySeat(1), S2C.GAME_DICE_ROLLED).length, 1);
+  });
+
   test('only the current player may act', () => {
     const { room, bySeat } = startedGame(2);
     room.handleRollDice(bySeat(4));
@@ -183,23 +201,26 @@ describe('disconnects', () => {
     assert.equal(room.reconnectPlayer(stillConnected, tokenOf(bySeat(4))), false);
   });
 
-  test("a disconnected player's turn is skipped after the timeout", () => {
+  test("a disconnected player's turn is skipped after the timeout, without rolling for them", () => {
     const { room, bySeat } = startedGame(2);
     room.removePlayer(bySeat(1));
     mock.timers.tick(TURN_TIMEOUT - 1);
     assert.equal(room.gameState.turn.currentPlayer, 1);
+    assert.deepEqual(eventsOf(bySeat(4), S2C.GAME_DICE_ROLLED), []);
     mock.timers.tick(1);
     assert.equal(room.gameState.turn.currentPlayer, 4);
   });
 
-  test('reconnecting cancels the turn timeout', () => {
+  test('reconnecting cancels the turn timeout and rolls for the returning player', () => {
     const { room, bySeat, tokenOf } = startedGame(2);
     const host = bySeat(1);
     room.removePlayer(host);
     mock.timers.tick(10_000);
-    room.reconnectPlayer(makeSocket(), tokenOf(host));
-    mock.timers.tick(TURN_TIMEOUT);
-    assert.equal(room.gameState.turn.currentPlayer, 1);
+    const back = makeSocket();
+    room.reconnectPlayer(back, tokenOf(host));
+    assert.equal(room.turnTimer, null);
+    mock.timers.tick(AUTO_ROLL_DELAY);
+    assert.equal(eventsOf(back, S2C.GAME_DICE_ROLLED).length, 1);
   });
 
   test('the timeout moves on to the next disconnected player and is not reset by others', () => {
@@ -226,5 +247,27 @@ describe('disconnects', () => {
     assert.equal(state.result.winner, 1);
     assert.equal(room.turnTimer, null);
     assert.equal(room.reconnectTimers.size, 0);
+  });
+
+  test('leaving on purpose gives up the seat at once and passes the turn on', () => {
+    // Seats 1, 2, 3 take turns 1 -> 3 -> 2
+    const { room, bySeat } = startedGame(3);
+    const other = bySeat(2);
+    room.removePlayer(bySeat(1), { forfeit: true });
+
+    assert.equal(room.state, ROOM_STATES.PLAYING);
+    assert.equal(room.playerIdToSocket.has(1), false);
+    assert.equal(room.reconnectTimers.size, 0, 'no seat held for a reconnect');
+    assert.equal(room.gameState.turn.currentPlayer, 3);
+    assert.deepEqual(lastEvent(other, S2C.ROOM_UPDATED).players.map(p => p.playerId), [2, 3]);
+  });
+
+  test('when the second-to-last player leaves, the one left wins', () => {
+    const { room, bySeat } = startedGame(2);
+    room.removePlayer(bySeat(1), { forfeit: true });
+
+    assert.equal(room.state, ROOM_STATES.FINISHED);
+    assert.equal(lastEvent(bySeat(4), S2C.GAME_OVER).winner, 4);
+    assert.equal(room.autoRollTimer, null);
   });
 });

@@ -66,6 +66,9 @@ const styles = {
   }
 };
 
+// Dice roll by themselves at the start of each turn; the manual button is kept for later
+const SHOW_ROLL_BUTTON = false;
+
 // Dice face representations using dots
 const DiceFace = ({ value, used }) => {
   const dieStyle = {
@@ -121,7 +124,7 @@ function DicePanel() {
         />
       </div>
 
-      <button
+      {SHOW_ROLL_BUTTON && <button
         style={buttonStyle}
         onClick={handleRoll}
         disabled={!canRoll}
@@ -129,7 +132,11 @@ function DicePanel() {
         onMouseLeave={() => setIsHovered(false)}
       >
         {canRoll ? 'Roll Dice' : (isMyTurn ? 'Rolling...' : 'Not your turn')}
-      </button>
+      </button>}
+
+      {!SHOW_ROLL_BUTTON && turn.phase === TURN_PHASES.ROLL_DICE && (
+        <div style={styles.info}>Rolling...</div>
+      )}
 
       {turn.movesRemaining > 0 && (
         <div style={styles.info}>

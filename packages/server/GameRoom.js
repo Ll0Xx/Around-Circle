@@ -5,6 +5,7 @@ import { S2C, ROOM_STATES, TURN_PHASES, BOARD_CONFIG } from 'around-circle-share
 const RECONNECT_TIMEOUT = 60_000;  // 60 seconds
 const TURN_TIMEOUT = 30_000;       // 30 seconds for disconnected players
 const NO_MOVES_DELAY = 1_500;      // pause before passing an unusable roll
+const AUTO_ROLL_DELAY = 800;       // pause at the start of a turn before the dice roll themselves
 const MAX_NAME_LENGTH = 20;
 
 export class GameRoom {
@@ -18,6 +19,7 @@ export class GameRoom {
     this.reconnectTimers = new Map();
     this.turnTimer = null;
     this.turnTimerPlayer = null;
+    this.autoRollTimer = null;
     this.createdAt = Date.now();
     this.lastActivity = Date.now();
   }
@@ -74,12 +76,16 @@ export class GameRoom {
     return playerId;
   }
 
-  // Remove a player (leave or permanent disconnect)
-  removePlayer(socket) {
+  // Remove a player. Mid-game a dropped connection keeps the seat open for a reconnect,
+  // while leaving on purpose (forfeit) gives it up right away.
+  removePlayer(socket, { forfeit = false } = {}) {
     const player = this.players.get(socket.id);
     if (!player) return;
 
-    if (this.state === ROOM_STATES.PLAYING) {
+    if (this.state === ROOM_STATES.PLAYING && forfeit) {
+      socket.leave(this.code);
+      this._forfeitPlayer(player.playerId);
+    } else if (this.state === ROOM_STATES.PLAYING) {
       // Mark as disconnected, start reconnect timer
       player.connected = false;
       player.socket = null;
@@ -95,6 +101,7 @@ export class GameRoom {
       this.reconnectTimers.set(player.playerId, timer);
 
       this._updateTurnTimer();
+      this._scheduleAutoRoll();
     } else {
       // In lobby, just remove the player
       this.players.delete(socket.id);
@@ -149,6 +156,7 @@ export class GameRoom {
     }
 
     this._updateTurnTimer();
+    this._scheduleAutoRoll();
     this._broadcastRoomUpdate();
     this.lastActivity = Date.now();
     return true;
@@ -185,9 +193,11 @@ export class GameRoom {
 
     // Broadcast game started with initial state
     this._broadcastGameState(S2C.GAME_STARTED);
+    this._scheduleAutoRoll();
   }
 
-  // Handle dice roll request
+  // Handle dice roll request. Turns roll by themselves (see _scheduleAutoRoll); a request
+  // only rolls sooner.
   handleRollDice(socket) {
     const player = this._getActivePlayer(socket);
     if (!player) return;
@@ -197,7 +207,11 @@ export class GameRoom {
       return;
     }
 
-    // Roll dice server-side
+    this._rollDice();
+  }
+
+  _rollDice() {
+    this._clearAutoRollTimer();
     const { state: newState, values } = ServerGameEngine.rollDice(this.gameState);
     this.gameState = newState;
     this._broadcastToAll(S2C.GAME_DICE_ROLLED, { values });
@@ -372,6 +386,30 @@ export class GameRoom {
   _turnChanged() {
     this._broadcastGameState(S2C.GAME_TURN_CHANGED);
     this._updateTurnTimer();
+    this._scheduleAutoRoll();
+  }
+
+  // Roll for the current player shortly after their turn starts, so everyone first sees whose
+  // turn it is. Disconnected players are left to the turn timeout instead.
+  _scheduleAutoRoll() {
+    this._clearAutoRollTimer();
+    const { phase, currentPlayer } = this.gameState?.turn ?? {};
+    const current = this.players.get(this.playerIdToSocket.get(currentPlayer));
+    if (this.state !== ROOM_STATES.PLAYING || phase !== TURN_PHASES.ROLL_DICE || !current?.connected) return;
+
+    this.autoRollTimer = setTimeout(() => {
+      this.autoRollTimer = null;
+      if (this.state === ROOM_STATES.PLAYING && this.gameState.turn.phase === TURN_PHASES.ROLL_DICE) {
+        this._rollDice();
+      }
+    }, AUTO_ROLL_DELAY);
+  }
+
+  _clearAutoRollTimer() {
+    if (this.autoRollTimer) {
+      clearTimeout(this.autoRollTimer);
+      this.autoRollTimer = null;
+    }
   }
 
   // Skip the current player's turn if they stay disconnected for TURN_TIMEOUT
@@ -438,6 +476,7 @@ export class GameRoom {
 
   _clearTimers() {
     this._clearTurnTimer();
+    this._clearAutoRollTimer();
     for (const timer of this.reconnectTimers.values()) {
       clearTimeout(timer);
     }

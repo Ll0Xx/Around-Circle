@@ -39,7 +39,7 @@ Blue starts if present.
 
 On your turn:
 
-1. Roll both dice.
+1. Roll both dice. The game rolls them for you a moment after your turn starts.
 2. Use the dice to move pins (see [Dice](#3-dice)). Each die is a separate move.
 3. When all moves are used — or none of the remaining dice can be used — the turn passes
    to the next player (unless double sixes give another roll).
@@ -135,6 +135,6 @@ rules above. Each implemented rule is covered by a test in `packages/shared/test
 | Game ends with the first finisher | ✅ Implemented — placings for the other players are planned as a room setting |
 | Turn passes when no die can be used | ✅ Implemented (not stated in the rules above, added for completeness) |
 
-Online play adds two rules that only apply to multiplayer games: a disconnected player's
-turn is skipped after 30 seconds, and their seat is forfeited after 60 seconds (the last
-remaining player wins).
+Online play adds rules that only apply to multiplayer games: a disconnected player's
+turn is skipped after 30 seconds, and their seat is forfeited after 60 seconds. A player who
+leaves the game on purpose forfeits at once. When only one player is left, they win.
